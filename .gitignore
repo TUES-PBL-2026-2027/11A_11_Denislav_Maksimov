@@ -1,0 +1,33 @@
+# Build output
+target/
+*.class
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local data: databases, uploaded patient files and logs contain personal data
+*.db
+*.mv.db
+*.trace.db
+data/
+uploads/
+attachments/
+logs/
+*.log
+
+# Secrets: keys and passwords are read from environment variables, never committed
+.env
+*.env
+application-local.properties
+*.pem
+*.key
