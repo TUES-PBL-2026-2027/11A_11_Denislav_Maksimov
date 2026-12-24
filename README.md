@@ -4,8 +4,9 @@
 
 Учебен проект за 11 клас, ТУЕС. Автор: Денислав Максимов.
 
-**Текуща фаза: Plan.** Този файл описва идеята, функционалностите, технологиите, архитектурата
-и диаграмите. Кодът започва във фаза Code и се прави по етапи.
+**Текуща фаза: Code.** Фаза Plan е завършена: идеята е в
+[Клиника-идея на проекта.pdf](<docs/Клиника-идея на проекта.pdf>), а моделът на базата е в
+[Клиника-Фаза1-ER-модел.pdf](docs/Клиника-Фаза1-ER-модел.pdf). Кодът се качва на части.
 
 ## 1. Идея
 
@@ -37,7 +38,8 @@
 
 Функционалностите са разделени на три етапа по важност. **Етап 1** е ядрото: след него системата
 е завършен проект, който може да се демонстрира. Етап 2 и Етап 3 се правят след това, без да се
-променя архитектурата.
+променя архитектурата. Таблицата е пълният план; кое още не е готово, е описано в
+[Какво още липсва](#какво-още-липсва).
 
 | Модул | Функционалности | Етап |
 |-------|-----------------|------|
@@ -128,43 +130,46 @@ flowchart LR
 | Език | Java 21 | Обектно-ориентиран език от курса по ООП. |
 | Рамка | Spring Boot | Подава зависимостите през конструктора (Dependency Injection), дава уеб сървър, транзакции и сигурност. |
 | Уеб страници | Spring MVC + Thymeleaf | HTML се генерира на сървъра; не е нужен отделен frontend проект. |
-| REST API | Spring MVC + springdoc (Swagger) | Малко API за търсенето с автоматично допълване и основните ресурси; документира се само. |
+| REST API | Spring MVC + springdoc (Swagger) | Малко API: търсене в МКБ-10, свободни часове и търсене на пациенти; документира се само на `/swagger-ui.html`. |
 | База данни | H2 във файл | Локална, без инсталация; данните остават между стартиранията. Може да се смени с PostgreSQL само с конфигурация. |
 | Достъп до данни | Spring Data JPA (Hibernate) | Хранилищата са интерфейси; бизнес логиката не съдържа SQL. |
 | Схема на базата | Flyway | Схемата е в номерирани SQL файлове в Git и се създава сама при старт. |
 | Вход и роли | Spring Security | Пароли с BCrypt, права по роли, проверени на сървъра. |
 | Валидация | Bean Validation | Входните данни се проверяват още на входа (fail fast). |
 | PDF, QR, Excel | OpenPDF, ZXing, Apache POI | Локални библиотеки, без външни услуги. |
-| Тестове | JUnit 5, Mockito, AssertJ, MockMvc, ArchUnit, JaCoCo | Модулни, уеб и архитектурни тестове; отчет за покритието. |
+| Тестове | JUnit 5, AssertJ, MockMvc, ArchUnit, JaCoCo | Модулни, уеб и архитектурни тестове; отчет за покритието. |
 | Сборка | Maven (`mvnw`) | Една команда за стартиране и една за тестове. |
-| Версии | Git + GitHub | Хранилище в организацията на курса, клонове и pull request-и. |
+| Версии | Git + GitHub | Хранилище в организацията на курса, малки commit-и с ясни съобщения. |
 | Build и Release (ВОТ) | Docker, GitHub Actions | В последните фази: образ на приложението и автоматично пускане на тестовете при всяко качване. |
 
 ## 6. Архитектура
 
 Приложението е монолит със слоеве, както примера от курса. Заявката минава отгоре надолу,
-а всеки слой познава само слоя под себе си.
+а зависимостите сочат само надолу, към `domain`.
 
 ```mermaid
 flowchart TD
     Browser["Браузър: HTML страници"]
-    Client["JavaScript / Swagger: JSON"]
+    Client["Swagger / друг клиент: JSON"]
     Security["security: Spring Security (вход, роли, изтичане на сесията)"]
     Page["web.page: контролери към Thymeleaf шаблони"]
     Api["web.api: REST контролери към JSON"]
-    Service["service: бизнес правила, транзакции, одит; dto и mapper (ентити към DTO)"]
-    Ports["интерфейси в service: DocumentRenderer, FileStorage, ReportExporter, Notifier"]
+    Service["service: бизнес правила, транзакции, одит, събития"]
+    Pricing["pricing: как се дели цената според осигуряването"]
+    Ports["интерфейси в service: DocumentRenderer, FileStorage, ReportExporter, Notifier, PersonalNumberVault"]
     Repo["repository: Spring Data JPA интерфейси"]
     Domain["domain: ентити и правила на един обект"]
-    Infra["infrastructure: OpenPDF, ZXing, Apache POI, файлове, известия в системата"]
+    Infra["infrastructure: OpenPDF, ZXing, Apache POI, файлове, известия, криптиране на ЕГН"]
     Db[("H2 файл, схема чрез Flyway")]
 
     Browser --> Security
     Client --> Security
     Security --> Page
     Security --> Api
-    Page -- DTO --> Service
-    Api -- DTO --> Service
+    Page --> Service
+    Api --> Service
+    Service --> Pricing
+    Pricing -.-> Domain
     Service -- ползва --> Ports
     Service -- ентити --> Repo
     Service -.-> Domain
@@ -177,23 +182,27 @@ flowchart TD
 
 ```text
 bg.elsys.clinic
-├── web.page        HTML контролери
-├── web.api         REST контролери
-├── service         бизнес правила
-├── dto, mapper     данни между слоевете
-├── domain          ентити
+├── web.page        HTML контролери, по един за всяка роля
+├── web.api         REST контролер
+├── web.error       страница и JSON отговор при грешка
+├── service         бизнес правила; service.event (събития), service.report (отчети)
+├── pricing         ценообразуване (Strategy)
+├── domain          ентити и правилата им
 ├── repository      достъп до данни
 ├── security        вход и роли
-└── infrastructure  PDF, QR, файлове, Excel
+├── infrastructure  PDF, QR, Excel, файлове, известия, криптиране
+└── config          настройки, часовник, първи администратор, демо данни
 ```
 
 **Правила**
 
 - Контролерите нямат бизнес правила и SQL; само викат сервиз.
 - Зависимостите са в една посока: web → service → repository.
-- Сервизите зависят от интерфейси (хранилища, `DocumentRenderer`, `Notifier`), а реализациите се подават през конструктора.
-- Към браузъра излизат DTO-та, никога ентити.
-- Тест с ArchUnit проверява правилата при всяко `./mvnw test`.
+- Сервизите зависят от интерфейси (хранилища, `DocumentRenderer`, `Notifier`, `PersonalNumberVault`), а реализациите се подават през конструктора.
+- REST API връща малки записи (`IcdItem`, `PatientSummary`), никога ентити. HTML страниците се правят на
+  сървъра и шаблоните четат ентитита, но ЕГН стига до тях само маскирано.
+- Тест с ArchUnit проверява при всяко `./mvnw test`, че `web` не ползва `repository`, че `domain` не
+  зависи от външните слоеве, че `service` не познава `web` и че `pricing` не ползва базата.
 
 ## 7. База данни
 
@@ -204,7 +213,7 @@ bg.elsys.clinic
 [V2__reference_data.sql](src/main/resources/db/migration/V2__reference_data.sql). При старт Hibernate
 проверява дали entity класовете съвпадат със схемата (`ddl-auto=validate`).
 
-Пълното описание (диаграми, всички колони, връзки, нормализация) е в [docs/er-model.pdf](docs/er-model.pdf);
+Пълното описание (диаграми, всички колони, връзки, нормализация) е в [Клиника-Фаза1-ER-модел.pdf](docs/Клиника-Фаза1-ER-модел.pdf);
 HTML версията му се генерира от схемата с
 `python3 docs/er/build_er.py src/main/resources/db/migration/V1__schema.sql er.html` и се отпечатва като PDF от браузъра.
 
@@ -539,10 +548,10 @@ erDiagram
 | Правило | Къде се вижда |
 |---------|---------------|
 | S: една отговорност | `AppointmentService` записва часове, `PricingService` смята цени, `DocumentService` издава документи. Сумите са в отделен клас `Money`. |
-| O: отворен за разширение | Нов вид документ или нов вид осигуряване е нов клас. Никъде няма `if` или `switch`, който пита „какъв вид си“. |
+| O: отворен за разширение | Нов вид осигуряване е нов клас с `PricingPolicy`. Нов вид документ е нов клас и един ред в `DocumentFactory`, единственото място, което избира вида. |
 | L: заместване на родителя | `MedicalDocument` съдържа само общото. Периодът на валидност е в отделен интерфейс, защото направлението няма период; няма наследници с празни методи. |
 | I: малки интерфейси | `HasValidityPeriod`, `FileStorage`, `ReportExporter`, `Notifier`: всеки клас имплементира само това, което може. |
-| D: зависимост от интерфейс | Сервизите получават хранилища, `Notifier` и `Clock` през конструктора. В тест часовникът е фиксиран. |
+| D: зависимост от интерфейс | Сервизите получават хранилища, `Notifier` и `Clock` през конструктора, така че могат да се подменят, без да се пипа сервизът. |
 
 **Капсулиране:** `Appointment` няма `setStatus`. Има методи `confirm()`, `cancel()` и `complete()`,
 които сами проверяват дали преходът е позволен, така че часът не може да влезе в невалидно
@@ -554,27 +563,30 @@ erDiagram
 | Шаблон | Проблем | Решение в проекта |
 |--------|---------|-------------------|
 | Strategy | Сумата за плащане зависи от статуса на осигуряване, а видовете могат да се увеличат. | `PricingPolicy` с `InsuredPricing`, `UninsuredPricing`, `ExemptPricing`. `PricingService` избира стратегията по статуса. |
-| Factory + Template Method | Четири вида документи с обща рамка (лого, данни на клиниката, номер, QR) и различно съдържание. | `DocumentFactory` създава точния вид. `MedicalDocument.render()` рисува общата рамка, а наследникът дава само `title()` и `body()`. |
-| Observer | При отменен час или готов резултат трябва да реагират други части (чакащ списък, известия), без сервизът да ги познава. | Сервизът публикува събитие (`AppointmentCancelled`, `LabResultReady`), а слушателите реагират. Нов слушател не променя сервиза. |
-| Composite | Пакетът от услуги трябва да се таксува като една услуга. | `ServiceItem` с `SingleService` и `ServicePackage`; цената на пакета е сумата на частите му. |
+| Factory + Template Method | Четири вида документи с обща рамка (име на клиниката, номер, пациент, дата, QR) и различно съдържание. | `DocumentFactory` създава точния вид. `MedicalDocument.contentLines()` събира общите редове, а наследникът дава само `title()` и `bodyLines()`. PDF-а и QR кода прави `PdfDocumentRenderer`. |
+| Observer | При отменен час трябва да реагира чакащият списък, без `AppointmentService` да го познава. | Сервизът публикува `AppointmentCancelled`, а `WaitlistService` го слуша и известява чакащите. Нов слушател не променя сервиза. `LabResultReady` също се публикува, но още няма слушател. |
+| Composite | Пакетът от услуги трябва да се таксува като една услуга. | `ServiceItem` с `MedicalService` и `ServicePackage`; цената на пакета е сумата на частите му. |
 
 ```mermaid
 classDiagram
     class MedicalDocument {
         <<abstract>>
-        #Visit visit
-        #DocumentNumber number
-        +render(DocumentRenderer r) void
-        #title() String
-        #body() String
+        -Visit visit
+        -String number
+        -String verificationCode
+        +type() DocumentType
+        +title() String
+        +contentLines() List~String~
+        #bodyLines() List~String~
     }
     class HasValidityPeriod {
         <<interface>>
         +validFrom() LocalDate
         +validTo() LocalDate
+        +isValidOn(LocalDate day) boolean
     }
     class DocumentFactory {
-        +create(type, visit, request) MedicalDocument
+        +create(type, visit, draft, number, code, issuedAt) MedicalDocument$
     }
     class Referral
     class MedicalCertificate
@@ -595,14 +607,20 @@ classDiagram
 classDiagram
     class PricingService {
         -Map~InsuranceStatus, PricingPolicy~ policies
-        +quote(Patient p, ServiceItem s) Quote
+        +quote(InsuranceStatus status, ServiceItem item, LocalDate date) List~ServiceQuote~
     }
     class PricingPolicy {
         <<interface>>
-        +patientPays(Money price, int coveragePct) Money
+        +status() InsuranceStatus
+        +quote(Money price, int nhifCoveragePct) Quote
+    }
+    class Quote {
+        +Money price
+        +Money patientPart
+        +Money nhifPart
     }
     class Money {
-        -long cents
+        +long cents
         +plus(Money m) Money
         +percent(int pct) Money
     }
@@ -614,7 +632,8 @@ classDiagram
     PricingPolicy <|.. InsuredPricing
     PricingPolicy <|.. UninsuredPricing
     PricingPolicy <|.. ExemptPricing
-    PricingPolicy ..> Money
+    PricingPolicy ..> Quote : creates
+    Quote --> Money
 ```
 
 ## 9. Ключови решения
@@ -630,34 +649,35 @@ classDiagram
 ```mermaid
 sequenceDiagram
     actor Patient as Пациент
-    participant Controller as AppointmentPageController
+    participant Controller as PatientPageController
     participant Service as AppointmentService
     participant Repo as StaffRepository / AppointmentRepository
 
-    Patient->>Controller: POST /appointments
-    Note over Controller: @Valid на формата
-    Controller->>Service: book(request)
+    Patient->>Controller: POST /patient/book
+    Note over Controller: проверка на полетата
+    Controller->>Service: book(patientId, doctorId, serviceId, start)
     Note over Service: @Transactional: една транзакция
     Service->>Repo: заключи реда на лекаря
     Service->>Service: работно време? отпуск?
     Service->>Repo: има ли застъпване?
     alt часът е свободен
         Service->>Repo: save(Appointment)
-        Note over Service: събитие към известие
-        Service-->>Controller: AppointmentResponse
-        Controller-->>Patient: "Моите часове"
+        Note over Service: запис в одита и известие
+        Service-->>Controller: Appointment
+        Controller-->>Patient: "Часът е записан."
     else зает или извън работното време
-        Service-->>Controller: BusinessRuleViolation
-        Controller-->>Patient: червено съобщение
+        Service-->>Controller: DomainRuleViolation
+        Controller-->>Patient: съобщение с най-близките свободни часове
     end
 ```
 
 ### ЕГН: криптиране и търсене
 
-ЕГН се пази криптирано с AES (JPA `AttributeConverter`), а в интерфейса се показва маскирано
+ЕГН се пази криптирано с AES-GCM (`AesEgnVault`, зад интерфейса `PersonalNumberVault`), а в интерфейса се показва маскирано
 (`******1234`). Криптираното ЕГН не може да се търси, затова до него се пази HMAC на ЕГН-то и
 търсенето е по него. Обикновен хеш е отхвърлен: ЕГН-тата са малко на брой и обикновен хеш може
-да се разбие с проба на всички. Ключовете са в променливи на средата, не в Git.
+да се разбие с проба на всички. Двата ключа се извеждат от `CLINIC_CRYPTO_KEY`, която е
+променлива на средата и не е в Git.
 
 ### Без външни услуги
 
@@ -668,21 +688,21 @@ sequenceDiagram
 
 | Вид | С какво | Примери |
 |-----|---------|---------|
-| Модулни | JUnit 5, Mockito, AssertJ | Валидация на ЕГН (грешна цифра, 31 февруари, родени след 2000 г.); цени по стратегии; позволени и забранени преходи на часа; засичане на застъпване; предупреждение за алергия. |
-| Хранилища | `@DataJpaTest` с H2 | Заявката за застъпващи се часове; уникалните ограничения. |
-| Уеб | MockMvc | Пациент не може да отвори `/doctor/**`; невалидна форма връща грешки, а не 500. |
-| Архитектура | ArchUnit | Контролер не ползва хранилище; няма кръгови зависимости между пакетите. |
+| Модулни | JUnit 5, AssertJ | Проверка на ЕГН (грешна цифра, невъзможна дата, век на раждане); цени по стратегии; позволени и забранени преходи на часа; документи; прикачени файлове. |
+| Работен процес | `@SpringBootTest` с H2 | Двойно записване се отказва; отменен час се освобождава; цял преглед с фактура, сторно и проверка на документ; отчети. |
+| Уеб | MockMvc | Пациент не може да отвори `/doctor/**`; акаунтът се заключва след 3 грешни пароли; нарушено правило дава съобщение, а не страница с грешка. |
+| Архитектура | ArchUnit | Контролер не ползва хранилище; `domain` не зависи от външните слоеве; `service` не познава `web`. |
 
 Името на всеки тест казва какво проверява, например
-`bookingFailsWhenDoctorAlreadyHasAppointmentAtThatTime`. Всички тестове се пускат с `./mvnw test`,
-а JaCoCo дава отчет за покритието.
+`doubleBookingTheSameSlotIsRefused`. Всички тестове се пускат с `./mvnw test`,
+а `./mvnw verify` прави и отчет за покритието с JaCoCo.
 
 ## 11. План по фази
 
 | Фаза | Какво се прави |
 |------|----------------|
-| **Plan** (сега) | Този документ; хранилище с README, `.gitignore` и диаграмите. |
-| Code | Етап 1 → Етап 2 → Етап 3, всяка функционалност в собствен клон с pull request и тестове. |
+| Plan (готова) | Идеята, E/R моделът и този документ. |
+| **Code** (сега) | Кодът се качва слой по слой: domain, цени, хранилища, сервизи, инфраструктура, сигурност, уеб, тестове. |
 | Build | Dockerfile за приложението. |
 | Test | Тестовете от раздел 10 и проверка на потребителските истории по критериите им. |
 | Release | GitHub Actions: компилация и тестове при всяко качване. |
@@ -699,7 +719,7 @@ export CLINIC_CRYPTO_KEY='дълга-тайна-фраза'   # задължит
 export CLINIC_ADMIN_PASSWORD='поне-8-символа'  # по желание; иначе се генерира и се показва веднъж в лога
 ./mvnw clean package
 java -jar target/clinic-1.0.0.jar              # http://localhost:8080
-java -jar target/clinic-1.0.0.jar --spring.profiles.active=demo   # със примерни служители и пациент
+java -jar target/clinic-1.0.0.jar --spring.profiles.active=demo   # с примерни служители и пациент
 ./mvnw test                                    # всички тестове
 ```
 
@@ -716,10 +736,26 @@ java -jar target/clinic-1.0.0.jar --spring.profiles.active=demo   # със пр�
 | `patient1` | пациент (ЕГН 8001010008) | `demo-patient-2026` |
 | `admin` | администратор | от `CLINIC_ADMIN_PASSWORD` или от лога при първо стартиране |
 
+### Проверено
+
+- `./mvnw test`: 56 теста, всички минават (единични, архитектурни, интеграционни със service слоя, MockMvc тестове за роли, заключване след 3 грешни пароли и рендиране на страниците на всяка роля).
+- Ръчна проверка на целия поток по HTTP с демо профила: записване на час, визита, диагноза по МКБ-10, рецепта, приключване, болничен лист с PDF, фактура от каса, достъп на пациента до списъка с отварянията.
+
 ### Какво още липсва
 
-- Dockerfile и GitHub Actions (фаза Build/Release) – не са написани.
-- Тестове за напомнянията (`ReminderService`) и за списъка за чакане в уеб слоя; логиката е тествана само през услугите, без отделен тест за `@Scheduled` задачата.
-- Пренасрочването на час няма уеб форма (има го в `AppointmentService.reschedule`). Отмяната работи от страницата на пациента.
-- Визуалната проверка е само чрез HTML/HTTP, без преглед в браузър.
-- Снимки на екрана и README с примери от интерфейса – още не са добавени.
+**Има го в сервизите, но няма екран:**
+
+- търсене по ЕГН (`PatientService.findByEgn`); от екраните и от API-то се търси само по име или телефон;
+- пренасрочване на час (`AppointmentService.reschedule`);
+- добавяне на алергии и хронични заболявания;
+- смяна на парола, кръвна група, личен лекар;
+- прегледите и рецептите в страницата на пациента (вижда часовете, документите и изследванията си).
+
+**Още не е написано:**
+
+- известие до пациента при готов резултат: `LabResultReady` се публикува, но никой не го слуша;
+- седмичен график на лекаря, автоматично допълване в търсенето;
+- PDF на рецептата и лого в документите;
+- Dockerfile и GitHub Actions (фази Build и Release);
+- отделни тестове за напомнянията (`ReminderService`) и за чакащия списък;
+- снимки на екрана в този файл.
