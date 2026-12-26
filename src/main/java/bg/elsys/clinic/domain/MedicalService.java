@@ -76,9 +76,18 @@ public class MedicalService extends BaseEntity implements ServiceItem {
         return List.of(this);
     }
 
-    /** Adds a price that takes effect on the given day. The newest price that has started is the current one. */
+    /**
+     * Adds a price that takes effect on the given day. The newest price that has started is the current one.
+     * A second price for the same day corrects the first; issued invoices keep their own amounts.
+     */
     public void addPrice(Money price, LocalDate validFrom) {
+        prices.removeIf(existing -> existing.getValidFrom().equals(validFrom));
         prices.add(new ServicePrice(this, price, validFrom));
+    }
+
+    /** False for a new service whose first price starts later. */
+    public boolean hasPriceOn(LocalDate date) {
+        return prices.stream().anyMatch(price -> !price.getValidFrom().isAfter(date));
     }
 
     @Override

@@ -2,6 +2,9 @@ package bg.elsys.clinic.web.page;
 
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -21,6 +24,8 @@ import java.net.URI;
 @ControllerAdvice(annotations = Controller.class)
 public class PageAdvice {
 
+    private static final Logger LOG = LoggerFactory.getLogger(PageAdvice.class);
+
     @ModelAttribute("role")
     public String role(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()
@@ -38,6 +43,15 @@ public class PageAdvice {
     @ExceptionHandler({DomainRuleViolation.class, IllegalArgumentException.class})
     public String businessRule(RuntimeException e, HttpServletRequest request) {
         RequestContextUtils.getOutputFlashMap(request).put("error", e.getMessage());
+        return "redirect:" + backTarget(request);
+    }
+
+    /** The database refused the record: usually a code that is already used or a text that is too long. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public String refusedByDatabase(DataIntegrityViolationException e, HttpServletRequest request) {
+        LOG.warn("The database refused a record sent to {}", request.getRequestURI(), e);
+        RequestContextUtils.getOutputFlashMap(request).put("error",
+                "Записът не може да се запази: вече има такъв или някоя стойност е твърде дълга.");
         return "redirect:" + backTarget(request);
     }
 

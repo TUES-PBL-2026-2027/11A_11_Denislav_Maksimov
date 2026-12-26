@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Администрация · Клиника</title></head>
+<body>
+<section>
+    <h1>Администрация</h1>
+    <p><a th:href="@{/admin/reports}">Отчети и изнасяне (Excel, PDF)</a> · <a th:href="@{/admin/access-log}">Достъп до картон</a></p>
+
+    <div class="card">
+        <h2>Служители</h2>
+        <table th:if="${!staff.isEmpty()}">
+            <thead><tr><th>Име</th><th>Роля</th><th>Потребител</th><th>Статус</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="s : ${staff}">
+                <td th:text="${s.fullName()}"></td>
+                <td th:text="${s.role.label()}"></td>
+                <td th:text="${s.userAccount.username}"></td>
+                <td th:text="${s.active ? 'активен' : 'неактивен'}"></td>
+                <td>
+                    <form th:action="@{/admin/staff/{id}/active(id=${s.id})}" method="post" class="inline">
+                        <input type="hidden" name="active" th:value="${!s.active}">
+                        <button type="submit" class="link" th:text="${s.active ? 'Деактивирай' : 'Активирай'}"></button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <details>
+            <summary>Добави служител</summary>
+            <form th:action="@{/admin/staff}" method="post" class="grid-form">
+                <label>Потребителско име <input name="username" required></label>
+                <label>Парола (поне 8 символа) <input name="password" type="password" required></label>
+                <label>Роля
+                    <select name="role">
+                        <option th:each="r : ${roles}" th:value="${r.name()}" th:text="${r.label()}" th:unless="${r.name() == 'PATIENT'}"></option>
+                    </select>
+                </label>
+                <label>Име <input name="firstName" required></label>
+                <label>Фамилия <input name="lastName" required></label>
+                <label>Специалност <input name="specialty"></label>
+                <label>Телефон <input name="phone" required></label>
+                <label>Имейл <input name="email" type="email"></label>
+                <button type="submit" class="primary">Добави</button>
+            </form>
+        </details>
+    </div>
+
+    <div class="card">
+        <h2>Работно време и отсъствия</h2>
+        <p class="muted">Работното време се задава за всеки ден поотделно. Отсъствията блокират часовете в избрания период.</p>
+        <form method="post" class="row wrap" th:each="s : ${staff}" th:if="${s.role.name() == 'DOCTOR'}"
+              th:action="@{/admin/staff/{id}/hours(id=${s.id})}">
+            <strong class="grow" th:text="${s.fullName()}"></strong>
+            <label>Ден
+                <select name="day">
+                    <option th:each="d : ${days}" th:value="${d.key.name()}" th:text="${d.value}"></option>
+                </select>
+            </label>
+            <label>От <input type="time" name="start" value="08:00" required></label>
+            <label>До <input type="time" name="end" value="16:00" required></label>
+            <button type="submit">Запиши часа</button>
+        </form>
+        <form method="post" class="row wrap" th:each="s : ${staff}" th:if="${s.role.name() == 'DOCTOR'}"
+              th:action="@{/admin/staff/{id}/unavailability(id=${s.id})}">
+            <strong class="grow" th:text="${s.fullName()}"></strong>
+            <label>От <input type="datetime-local" name="startsAt" required></label>
+            <label>До <input type="datetime-local" name="endsAt" required></label>
+            <label>Причина <input name="reason"></label>
+            <button type="submit">Добави отсъствие</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Услуги и цени</h2>
+        <table th:if="${!services.isEmpty()}">
+            <thead><tr><th>Код</th><th>Услуга</th><th>Минути</th><th>НЗОК %</th><th>Цена днес</th><th>Нова цена</th></tr></thead>
+            <tbody>
+            <tr th:each="s : ${services}">
+                <td th:text="${s.code}"></td>
+                <td th:text="${s.name()}"></td>
+                <td th:text="${s.durationMinutes()}"></td>
+                <td th:text="${s.nhifCoveragePct}"></td>
+                <td th:text="${s.hasPriceOn(today) ? s.priceOn(today) : 'още няма'}"></td>
+                <td>
+                    <form th:action="@{/admin/services/{id}/prices(id=${s.id})}" method="post" class="row">
+                        <input name="price" inputmode="decimal" placeholder="напр. 45,00" required aria-label="Нова цена в евро">
+                        <input type="date" name="validFrom" required aria-label="Важи от">
+                        <button type="submit">Запази</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <details>
+            <summary>Добави услуга</summary>
+            <form th:action="@{/admin/services}" method="post" class="grid-form">
+                <label>Код <input name="code" required></label>
+                <label>Име <input name="name" required></label>
+                <label>Продължителност (мин.) <input name="durationMin" type="number" min="5" max="240" required></label>
+                <label>Покритие от НЗОК (%) <input name="nhifCoveragePct" type="number" min="0" max="100" required></label>
+                <label>Цена (€) <input name="price" inputmode="decimal" required></label>
+                <label>Важи от <input type="date" name="validFrom" required></label>
+                <button type="submit" class="primary">Добави</button>
+            </form>
+        </details>
+    </div>
+
+    <div class="card">
+        <h2>Пакети</h2>
+        <ul class="list">
+            <li th:each="p : ${packages}" th:text="${p.code + ' · ' + p.name()}"></li>
+        </ul>
+        <p th:if="${packages.isEmpty()}" class="empty">Няма пакети.</p>
+    </div>
+
+    <div class="card">
+        <h2>Лекарства и взаимодействия</h2>
+        <ul class="list">
+            <li th:each="m : ${medicines}" th:text="${m.name + ' (' + m.activeSubstance + ')'}"></li>
+        </ul>
+        <form th:action="@{/admin/medicines}" method="post" class="row wrap">
+            <label>Име <input name="name" required></label>
+            <label>Активно вещество <input name="activeSubstance" required></label>
+            <button type="submit">Добави лекарство</button>
+        </form>
+        <form th:action="@{/admin/interactions}" method="post" class="stack">
+            <div class="row wrap">
+                <label>Лекарство А
+                    <select name="medicineAId"><option th:each="m : ${medicines}" th:value="${m.id}" th:text="${m.name}"></option></select>
+                </label>
+                <label>Лекарство Б
+                    <select name="medicineBId"><option th:each="m : ${medicines}" th:value="${m.id}" th:text="${m.name}"></option></select>
+                </label>
+            </div>
+            <label>Предупреждение <input name="warning" maxlength="300" required></label>
+            <button type="submit">Запиши взаимодействие</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Лабораторни анализи</h2>
+        <ul class="list">
+            <li th:each="t : ${labTests}" th:text="${t.code + ' · ' + t.name + ' (' + t.unit + ')'}"></li>
+        </ul>
+        <form th:action="@{/admin/lab-tests}" method="post" class="row wrap">
+            <label>Код <input name="code" required></label>
+            <label>Име <input name="name" required></label>
+            <label>Мерна единица <input name="unit" required></label>
+            <label>Мин. норма <input name="refMin" inputmode="decimal"></label>
+            <label>Макс. норма <input name="refMax" inputmode="decimal"></label>
+            <button type="submit">Добави анализ</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Пакети (създаване)</h2>
+        <form th:action="@{/admin/packages}" method="post" class="stack">
+            <div class="row wrap">
+                <label>Код <input name="code" required></label>
+                <label>Име <input name="name" required></label>
+            </div>
+            <fieldset>
+                <legend>Услуги в пакета</legend>
+                <label class="check" th:each="s : ${services}">
+                    <input type="checkbox" name="serviceIds" th:value="${s.id}"> <span th:text="${s.name()}"></span>
+                </label>
+            </fieldset>
+            <button type="submit">Създай пакет</button>
+        </form>
+    </div>
+</section>
+</body>
+</html>

@@ -1,5 +1,7 @@
 package bg.elsys.clinic.web.page;
 
+import bg.elsys.clinic.domain.Money;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -10,6 +12,8 @@ import java.time.LocalTime;
  * in Bulgarian, and the page shows that message to the user.
  */
 final class Inputs {
+
+    private static final BigDecimal MAX_PRICE = new BigDecimal("100000");
 
     private Inputs() {
     }
@@ -82,6 +86,16 @@ final class Inputs {
             throw new IllegalArgumentException("Въведете " + what);
         }
         return number;
+    }
+
+    /** A price in euros: not negative, with at most two decimals. */
+    static Money requiredPrice(String value) {
+        BigDecimal price = requiredDecimal(value, "цена").stripTrailingZeros();
+        if (price.signum() < 0 || price.scale() > 2 || price.compareTo(MAX_PRICE) > 0) {
+            throw new IllegalArgumentException("Цената трябва да е от 0 до " + MAX_PRICE
+                    + " € и с най-много два знака след запетаята");
+        }
+        return Money.ofEuros(price.toPlainString());
     }
 
     static LocalDate optionalDate(String value) {

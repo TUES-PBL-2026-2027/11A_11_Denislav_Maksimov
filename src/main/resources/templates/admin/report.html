@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Отчети · Клиника</title></head>
+<body>
+<section>
+    <h1>Отчети</h1>
+    <form th:action="@{/admin/reports}" method="get" class="row wrap">
+        <label>Вид
+            <select name="kind">
+                <option value="visits" th:selected="${kind == 'visits'}">Визити по лекари</option>
+                <option value="diagnoses" th:selected="${kind == 'diagnoses'}">Най-чести диагнози</option>
+                <option value="revenue" th:selected="${kind == 'revenue'}">Приходи по дни</option>
+            </select>
+        </label>
+        <label>От <input type="date" name="from" th:value="${from}"></label>
+        <label>До <input type="date" name="to" th:value="${to}"></label>
+        <button type="submit" class="primary">Покажи</button>
+    </form>
+
+    <div class="card">
+        <h2 th:text="${report.title()}"></h2>
+        <table>
+            <thead><tr><th:block th:each="h : ${report.headers()}"><th th:text="${h}"></th></th:block></tr></thead>
+            <tbody>
+            <tr th:each="row : ${report.rows()}"><td th:each="cell : ${row}" th:text="${cell}"></td></tr>
+            </tbody>
+        </table>
+        <p th:if="${report.rows().isEmpty()}" class="empty">Няма данни за избрания период.</p>
+        <p class="export">
+            Изнасяне:
+            <a th:each="f : ${formats}"
+               th:href="@{/admin/reports(kind=${kind}, from=${from}, to=${to}, format=${f.name()})}"
+               th:text="${f.name() == 'EXCEL' ? 'Excel (.xlsx)' : 'PDF'}"></a>
+        </p>
+    </div>
+</section>
+</body>
+</html>
