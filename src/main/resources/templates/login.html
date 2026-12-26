@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Вход · Клиника</title></head>
+<body>
+<section class="card narrow">
+    <h1>Вход</h1>
+    <form th:action="@{/login}" method="post" class="stack">
+        <label>Потребителско име
+            <input name="username" required autocomplete="username" autofocus>
+        </label>
+        <label>Парола
+            <input name="password" type="password" required autocomplete="current-password">
+        </label>
+        <button type="submit" class="primary">Вход</button>
+    </form>
+    <p class="muted">Ако грешите три пъти подред, акаунтът се заключва за 15 минути.</p>
+    <p><a th:href="@{/verify}">Проверка на документ без вход</a></p>
+</section>
+</body>
+</html>

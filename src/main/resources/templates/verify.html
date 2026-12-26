@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Провери документ · Клиника</title></head>
+<body>
+<section class="card narrow">
+    <h1>Провери документ</h1>
+    <p class="muted">Въведете кода за проверка от документа или сканирайте QR кода. Диагнозата и данните за пациента не се показват.</p>
+    <form th:action="@{/verify}" method="post" class="row">
+        <label class="grow">Код за проверка
+            <input name="code" required pattern="[0-9a-fA-F]{32}" title="32 шестнадесетични символа" th:value="${code}">
+        </label>
+        <button type="submit" class="primary">Провери</button>
+    </form>
+
+    <div th:if="${result != null}" class="result valid" role="status" th:classappend="${result.valid()} ? '' : 'expired'">
+        <p class="verdict" th:text="${result.valid()} ? 'Документът е валиден' : 'Документът е изтекъл'"></p>
+        <dl>
+            <dt>Вид</dt><dd th:text="${result.type()}"></dd>
+            <dt>Номер</dt><dd th:text="${result.number()}"></dd>
+            <dt>Издаден на</dt><dd th:text="${#temporals.format(result.issuedAt(), 'dd.MM.yyyy')}"></dd>
+            <dt th:if="${result.validFrom() != null}">Важи от</dt>
+            <dd th:if="${result.validFrom() != null}" th:text="${#temporals.format(result.validFrom(), 'dd.MM.yyyy')}"></dd>
+            <dt th:if="${result.validTo() != null}">Важи до</dt>
+            <dd th:if="${result.validTo() != null}" th:text="${#temporals.format(result.validTo(), 'dd.MM.yyyy')}"></dd>
+        </dl>
+    </div>
+    <p th:if="${notFound}" class="flash error" role="alert">Няма документ с този код.</p>
+</section>
+</body>
+</html>

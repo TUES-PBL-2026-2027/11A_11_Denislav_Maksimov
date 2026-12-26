@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Грешка · Клиника</title></head>
+<body>
+<section class="card">
+    <h1>Нещо се обърка</h1>
+    <p>Заявката не можа да бъде изпълнена (код <span th:text="${status}">500</span>).</p>
+    <p><a th:href="@{/home}">Към началната страница</a></p>
+</section>
+</body>
+</html>
