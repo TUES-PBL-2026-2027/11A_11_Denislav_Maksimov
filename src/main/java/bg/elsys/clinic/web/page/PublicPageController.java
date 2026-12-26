@@ -1,6 +1,7 @@
 package bg.elsys.clinic.web.page;
 
 import bg.elsys.clinic.service.DocumentVerificationService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -8,6 +9,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.servlet.support.RequestContextUtils;
+
+import java.util.Map;
 
 /** Pages anyone may open: the login, the home redirect and the document check. */
 @Controller
@@ -31,11 +36,15 @@ public class PublicPageController {
         return "login";
     }
 
-    /** Sends each role to its own start page. */
+    /** Sends each role to its own start page. A message for the user, such as a refused action, goes along. */
     @GetMapping({"/", "/home"})
-    public String home(Authentication auth) {
+    public String home(Authentication auth, HttpServletRequest request, RedirectAttributes redirect) {
         if (auth == null) {
             return "redirect:/login";
+        }
+        Map<String, ?> messages = RequestContextUtils.getInputFlashMap(request);
+        if (messages != null) {
+            messages.forEach(redirect::addFlashAttribute);
         }
         return auth.getAuthorities().stream().map(a -> a.getAuthority())
                 .filter(a -> a.startsWith("ROLE_"))

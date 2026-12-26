@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Каса · Клиника</title></head>
+<body>
+<section>
+    <h1>Каса · <span th:text="${#temporals.format(today, 'dd.MM.yyyy')}"></span></h1>
+
+    <div class="stats" role="list">
+        <div class="stat" role="listitem"><span class="label">Фактури днес</span><span class="value" th:text="${turnover.invoices()}"></span></div>
+        <div class="stat" role="listitem"><span class="label">Общо</span><span class="value" th:text="${turnover.total()}"></span></div>
+        <div class="stat" role="listitem"><span class="label">Платено от пациенти</span><span class="value" th:text="${turnover.patientPart()}"></span></div>
+        <div class="stat" role="listitem"><span class="label">Платено от НЗОК</span><span class="value" th:text="${turnover.nhifPart()}"></span></div>
+    </div>
+
+    <div class="card">
+        <h2>Приключени визити без фактура</h2>
+        <table th:if="${!visits.isEmpty()}">
+            <thead><tr><th>Дата</th><th>Пациент</th><th>Услуга</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="v : ${visits}">
+                <td th:text="${#temporals.format(v.appointment.startsAt, 'dd.MM.yyyy')}"></td>
+                <td th:text="${v.appointment.patient.fullName()}"></td>
+                <td th:text="${v.appointment.service.name()}"></td>
+                <td>
+                    <form th:action="@{/cashier/visits/{id}/invoice(id=${v.id})}" method="post" class="inline">
+                        <button type="submit" class="primary">Издай фактура</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${visits.isEmpty()}" class="empty">Няма визити без фактура.</p>
+    </div>
+
+    <div class="card">
+        <h2>Фактури от днес</h2>
+        <table th:if="${!invoices.isEmpty()}">
+            <thead><tr><th>Номер</th><th>Час</th><th>Пациент</th><th>Общо</th><th>Плаща НЗОК</th><th>Плаща пациентът</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="i : ${invoices}">
+                <td th:text="${i.number}"></td>
+                <td th:text="${#temporals.format(i.issuedAt, 'HH:mm')}"></td>
+                <td th:text="${i.visit.appointment.patient.fullName()}"></td>
+                <td th:text="${i.total}"></td>
+                <td th:text="${i.nhifPart}"></td>
+                <td><strong th:text="${i.patientPart}"></strong></td>
+                <td>
+                    <form th:unless="${i.storno}" th:action="@{/cashier/invoices/{id}/storno(id=${i.id})}" method="post" class="inline">
+                        <button type="submit" class="link danger" onclick="return confirm('Сторно анулира фактурата. Продължаваме ли?')">Сторнирай</button>
+                    </form>
+                    <span th:if="${i.storno}" class="muted">сторно</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${invoices.isEmpty()}" class="empty">Няма фактури за днес.</p>
+    </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Моите часове · Клиника</title></head>
+<body>
+<section>
+    <h1>Здравейте, <span th:text="${patient.fullName()}"></span></h1>
+
+    <div class="card" th:if="${unread > 0 or !notifications.isEmpty()}">
+        <h2>Съобщения <span class="badge" th:if="${unread > 0}" th:text="${unread}"></span></h2>
+        <ul class="list">
+            <li th:each="n : ${notifications}" th:classappend="${n.read} ? 'read' : 'unread'">
+                <span th:text="${n.message}"></span>
+                <small class="muted" th:text="${#temporals.format(n.createdAt, 'dd.MM.yyyy HH:mm')}"></small>
+                <form th:unless="${n.read}" th:action="@{/patient/notifications/{id}/read(id=${n.id})}" method="post" class="inline">
+                    <button class="link" type="submit">Прочетено</button>
+                </form>
+            </li>
+        </ul>
+    </div>
+
+    <div class="card">
+        <h2>Записани часове</h2>
+        <table th:if="${!appointments.isEmpty()}">
+            <thead><tr><th>Кога</th><th>Лекар</th><th>Услуга</th><th>Статус</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="a : ${appointments}">
+                <td th:text="${#temporals.format(a.startsAt, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="${a.doctor.fullName()}"></td>
+                <td th:text="${a.service.name()}"></td>
+                <td th:text="${a.status.label()}"></td>
+                <td>
+                    <form th:if="${a.status.isActive()}" th:action="@{/patient/appointments/{id}/cancel(id=${a.id})}" method="post" class="inline">
+                        <button class="link danger" type="submit">Отмени</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${appointments.isEmpty()}" class="empty">Нямате записани часове.</p>
+    </div>
+
+    <div class="card">
+        <h2>Запиши час</h2>
+        <form th:action="@{/patient}" method="get" class="row wrap">
+            <label>Лекар
+                <select name="doctorId" required>
+                    <option value="">Изберете</option>
+                    <option th:each="d : ${doctors}" th:value="${d.id}" th:text="${d.fullName() + (d.specialty != null ? ' · ' + d.specialty : '')}"
+                            th:selected="${chosenDoctor != null and chosenDoctor.id == d.id}"></option>
+                </select>
+            </label>
+            <label>Услуга
+                <select name="serviceId" required>
+                    <option value="">Изберете</option>
+                    <option th:each="s : ${services}" th:value="${s.id}" th:text="${s.name()}"
+                            th:selected="${chosenService != null and chosenService.id == s.id}"></option>
+                </select>
+            </label>
+            <label>Дата
+                <input type="date" name="date" required th:value="${chosenDate}">
+            </label>
+            <button type="submit" class="primary">Покажи свободните часове</button>
+        </form>
+
+        <div th:if="${slots != null}">
+            <p th:if="${slots.isEmpty()}" class="empty">Няма свободни часове за този ден. Опитайте друг ден.</p>
+            <div th:if="${!slots.isEmpty()}" class="slots" role="list" aria-label="Свободни часове">
+                <form th:each="slot : ${slots}" th:action="@{/patient/book}" method="post" class="inline">
+                    <input type="hidden" name="doctorId" th:value="${chosenDoctor.id}">
+                    <input type="hidden" name="serviceId" th:value="${chosenService.id}">
+                    <input type="hidden" name="startsAt" th:value="${slot}">
+                    <button type="submit" class="slot" th:text="${#temporals.format(slot, 'HH:mm')}"></button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Документи</h2>
+        <table th:if="${!documents.isEmpty()}">
+            <thead><tr><th>Вид</th><th>Номер</th><th>Издаден</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="d : ${documents}">
+                <td th:text="${d.type().label()}"></td>
+                <td th:text="${d.number}"></td>
+                <td th:text="${#temporals.format(d.issuedAt, 'dd.MM.yyyy')}"></td>
+                <td><a th:href="@{/patient/documents/{id}/pdf(id=${d.id})}" target="_blank" rel="noopener">PDF</a></td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${documents.isEmpty()}" class="empty">Нямате документи.</p>
+    </div>
+
+    <div class="card">
+        <h2>Лабораторни резултати</h2>
+        <table th:if="${!labs.isEmpty()}">
+            <thead><tr><th>Анализ</th><th>Резултат</th><th>Референтен интервал</th></tr></thead>
+            <tbody>
+            <tr th:each="e : ${labs}">
+                <td th:text="${e.order().testType.name}"></td>
+                <td>
+                    <span th:if="${e.result().isPresent()}">
+                        <span th:text="${e.result().get().value}"></span>
+                        <span th:text="${e.order().testType.unit}"></span>
+                        <span class="badge warn" th:if="${e.result().get().outOfRange}">извън нормата</span>
+                    </span>
+                    <span th:unless="${e.result().isPresent()}" class="muted">в процес</span>
+                </td>
+                <td>
+                    <span th:if="${e.order().testType.refMin != null or e.order().testType.refMax != null}"
+                          th:text="${(e.order().testType.refMin ?: '…') + ' – ' + (e.order().testType.refMax ?: '…')}"></span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${labs.isEmpty()}" class="empty">Нямате лабораторни поръчки.</p>
+    </div>
+
+    <div class="card">
+        <h2>Лични данни</h2>
+        <form th:action="@{/patient/profile}" method="post" class="stack">
+            <label>Телефон <input name="phone" required maxlength="20" th:value="${patient.phone}"></label>
+            <label>Имейл <input name="email" type="email" maxlength="120" th:value="${patient.email}"></label>
+            <label>Адрес <input name="address" maxlength="200" th:value="${patient.address}"></label>
+            <label>Контакт при спешност <input name="emergencyContact" maxlength="120" th:value="${patient.emergencyContact}"></label>
+            <button type="submit">Запази</button>
+        </form>
+    </div>
+</section>
+</body>
+</html>

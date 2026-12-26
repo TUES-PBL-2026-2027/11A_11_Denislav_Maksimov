@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Достъп до картата · Клиника</title></head>
+<body>
+<section class="card">
+    <h1>Достъп до картата</h1>
+    <p class="muted">Записите показват кой и кога е отварял картата на пациента.</p>
+    <form th:if="${patient == null}" th:action="@{/admin/access-log}" method="get" class="row">
+        <label class="grow">Номер на пациент
+            <input name="patientId" inputmode="numeric" required>
+        </label>
+        <button type="submit" class="primary">Покажи</button>
+    </form>
+    <p th:if="${patient != null}"><strong th:text="${patient.fullName()}"></strong></p>
+    <table th:if="${patient != null and !entries.isEmpty()}">
+        <thead><tr><th>Кога</th><th>Потребител</th><th>Действие</th><th>Раздел</th></tr></thead>
+        <tbody th:with="sections=${ {'Patient': 'лични данни', 'VisitHistory': 'история на визитите', 'Visit': 'преглед при лекар',
+                                     'Appointment': 'час', 'Measurement': 'измервания', 'Prescription': 'рецепта',
+                                     'MedicalDocument': 'документ', 'LabOrder': 'поръчан анализ', 'LabResult': 'резултат от анализ',
+                                     'LabResults': 'резултати от анализи', 'Attachment': 'прикачен файл', 'Invoice': 'фактура',
+                                     'Allergy': 'алергия', 'ChronicCondition': 'хронично заболяване'} }">
+        <tr th:each="e : ${entries}">
+            <td th:text="${#temporals.format(e.occurredAt, 'dd.MM.yyyy HH:mm')}"></td>
+            <td th:text="${e.username}"></td>
+            <td th:switch="${e.action.name()}">
+                <span th:case="'READ'">преглед</span>
+                <span th:case="'CREATE'">добавяне</span>
+                <span th:case="'UPDATE'">промяна</span>
+                <span th:case="*" th:text="${e.action}"></span>
+            </td>
+            <td th:text="${sections[e.entity] ?: e.entity}"></td>
+        </tr>
+        </tbody>
+    </table>
+    <p th:if="${patient != null and entries.isEmpty()}" class="empty">Няма записи за достъп.</p>
+</section>
+</body>
+</html>

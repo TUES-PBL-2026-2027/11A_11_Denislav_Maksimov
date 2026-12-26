@@ -135,10 +135,21 @@ public class Patient extends BaseEntity {
     }
 
     public void updateContact(String phone, String email, String address, String emergencyContact) {
-        this.phone = requireText(phone, "Телефонът е задължителен");
+        String newPhone = requireText(phone, "Телефонът е задължителен");
+        requireLength(newPhone, 20, "Телефонът");
+        requireLength(email, 120, "Имейлът");
+        requireLength(address, 200, "Адресът");
+        requireLength(emergencyContact, 120, "Контактът при спешност");
+        this.phone = newPhone;
         this.email = blankToNull(email);
         this.address = blankToNull(address);
         this.emergencyContact = blankToNull(emergencyContact);
+    }
+
+    private static void requireLength(String value, int max, String field) {
+        if (value != null && value.trim().length() > max) {
+            throw new IllegalArgumentException(field + " може да е най-много " + max + " знака");
+        }
     }
 
     public void updateMedicalProfile(String bloodType, InsuranceStatus insuranceStatus) {

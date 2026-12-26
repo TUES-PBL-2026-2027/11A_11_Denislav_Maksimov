@@ -72,7 +72,7 @@ public class BillingService {
         Invoice original = invoices.findById(invoiceId)
                 .orElseThrow(() -> new DomainRuleViolation("Фактурата не е намерена"));
         if (original.isStorno()) {
-            throw new DomainRuleViolation("Storno фактура не може да се сторнира");
+            throw new DomainRuleViolation("Сторно фактура не може да се сторнира");
         }
         if (invoices.existsByStornoOf(original)) {
             throw new DomainRuleViolation("Фактурата вече е сторнирана");
