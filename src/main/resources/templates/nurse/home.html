@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Пациенти и анализи · Клиника</title></head>
+<body>
+<section>
+    <h1>Сестра</h1>
+    <div class="card">
+        <h2>Търсене на пациент</h2>
+        <form th:action="@{/nurse}" method="get" class="row">
+            <label class="grow">Име или телефон <input name="q" required minlength="2" th:value="${q}"></label>
+            <button type="submit" class="primary">Търси</button>
+        </form>
+        <table th:if="${results != null and !results.isEmpty()}">
+            <thead><tr><th>Пациент</th><th>Телефон</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="p : ${results}">
+                <td th:text="${p.fullName()}"></td>
+                <td th:text="${p.phone}"></td>
+                <td><a th:href="@{/nurse/patients/{id}(id=${p.id})}">Измервания</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="card">
+        <h2>Лабораторна работа</h2>
+        <table th:if="${!pending.isEmpty()}">
+            <thead><tr><th>Пациент</th><th>Анализ</th><th>Поръчан</th><th>Статус</th><th>Действие</th></tr></thead>
+            <tbody>
+            <tr th:each="o : ${pending}">
+                <td th:text="${o.visit.appointment.patient.fullName()}"></td>
+                <td th:text="${o.testType.name}"></td>
+                <td th:text="${#temporals.format(o.orderedAt, 'dd.MM HH:mm')}"></td>
+                <td th:text="${o.status.name() == 'ORDERED' ? 'поръчан' : 'в процес'}"></td>
+                <td>
+                    <form th:if="${o.status.name() == 'ORDERED'}" th:action="@{/nurse/lab/{id}/start(id=${o.id})}" method="post" class="inline">
+                        <button type="submit">Започни</button>
+                    </form>
+                    <form th:if="${o.status.name() == 'IN_PROGRESS'}" th:action="@{/nurse/lab/{id}/result(id=${o.id})}" method="post" class="row">
+                        <label class="sr-only" th:for="'v' + ${o.id}">Стойност</label>
+                        <input th:id="'v' + ${o.id}" name="value" inputmode="decimal" required placeholder="стойност">
+                        <span class="muted" th:text="${o.testType.unit}"></span>
+                        <button type="submit" class="primary">Запиши</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${pending.isEmpty()}" class="empty">Няма чакащи анализи.</p>
+    </div>
+</section>
+</body>
+</html>

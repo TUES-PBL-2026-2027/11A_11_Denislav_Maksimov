@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Измервания · Клиника</title></head>
+<body>
+<section>
+    <h1 th:text="${patient.fullName()}"></h1>
+    <p class="muted">ЕГН <span th:text="${maskedEgn}"></span></p>
+    <ul class="list" th:if="${!allergies.isEmpty()}">
+        <li th:each="a : ${allergies}" class="warn-text" th:text="'Алергия: ' + ${a.substance} + ' (' + ${a.severity} + ')'"></li>
+    </ul>
+    <div class="card">
+        <h2>Ново измерване</h2>
+        <form th:action="@{/nurse/patients/{id}/measurements(id=${patient.id})}" method="post" class="grid-form">
+            <label>Тегло (кг) <input name="weightKg" inputmode="decimal"></label>
+            <label>Ръст (см) <input name="heightCm" inputmode="numeric"></label>
+            <label>Температура (°C) <input name="temperatureC" inputmode="decimal"></label>
+            <label>Пулс <input name="pulse" inputmode="numeric"></label>
+            <label>Систолично налягане <input name="systolic" inputmode="numeric"></label>
+            <label>Диастолично налягане <input name="diastolic" inputmode="numeric"></label>
+            <button type="submit" class="primary">Запиши</button>
+        </form>
+    </div>
+    <div class="card">
+        <h2>Предишни измервания</h2>
+        <table th:if="${!measurements.isEmpty()}">
+            <thead><tr><th>Кога</th><th>Тегло</th><th>Ръст</th><th>Температура</th><th>Пулс</th><th>Налягане</th></tr></thead>
+            <tbody>
+            <tr th:each="m : ${measurements}">
+                <td th:text="${#temporals.format(m.measuredAt, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="${m.weightKg}"></td>
+                <td th:text="${m.heightCm}"></td>
+                <td th:text="${m.temperatureC}"></td>
+                <td th:text="${m.pulse}"></td>
+                <td th:text="${m.systolic != null ? m.systolic + '/' + m.diastolic : ''}"></td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${measurements.isEmpty()}" class="empty">Няма измервания.</p>
+    </div>
+</section>
+</body>
+</html>

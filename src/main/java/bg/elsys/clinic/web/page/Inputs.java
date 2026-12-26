@@ -76,6 +76,14 @@ final class Inputs {
         }
     }
 
+    static BigDecimal requiredDecimal(String value, String what) {
+        BigDecimal number = optionalDecimal(value);
+        if (number == null) {
+            throw new IllegalArgumentException("Въведете " + what);
+        }
+        return number;
+    }
+
     static LocalDate optionalDate(String value) {
         String trimmed = text(value);
         if (trimmed.isEmpty()) {

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Пациент · Клиника</title></head>
+<body>
+<section>
+    <h1 th:text="${patient.fullName()}"></h1>
+    <p class="muted">ЕГН <span th:text="${maskedEgn}"></span> · <span th:text="${patient.phone}"></span></p>
+
+    <div class="card">
+        <h2>Часове</h2>
+        <table th:if="${!appointments.isEmpty()}">
+            <thead><tr><th>Кога</th><th>Лекар</th><th>Услуга</th><th>Статус</th><th>Действия</th></tr></thead>
+            <tbody>
+            <tr th:each="a : ${appointments}">
+                <td th:text="${#temporals.format(a.startsAt, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="${a.doctor.fullName()}"></td>
+                <td th:text="${a.service.name()}"></td>
+                <td th:text="${a.status.label()}"></td>
+                <td class="actions">
+                    <form th:if="${a.status.name() == 'BOOKED'}" th:action="@{/reception/appointments/{id}/confirm(id=${a.id})}" method="post" class="inline">
+                        <input type="hidden" name="patientId" th:value="${patient.id}">
+                        <button type="submit" class="link">Потвърди</button>
+                    </form>
+                    <form th:if="${a.status.isActive()}" th:action="@{/reception/appointments/{id}/no-show(id=${a.id})}" method="post" class="inline">
+                        <input type="hidden" name="patientId" th:value="${patient.id}">
+                        <button type="submit" class="link danger">Неявяване</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${appointments.isEmpty()}" class="empty">Няма часове.</p>
+    </div>
+
+    <div class="card">
+        <h2>Запис на час</h2>
+        <form th:action="@{/reception/patients/{id}(id=${patient.id})}" method="get" class="row wrap">
+            <label>Лекар
+                <select name="doctorId" required>
+                    <option value="">Изберете</option>
+                    <option th:each="d : ${doctors}" th:value="${d.id}" th:text="${d.fullName()}"
+                            th:selected="${chosenDoctor != null and chosenDoctor.id == d.id}"></option>
+                </select>
+            </label>
+            <label>Услуга
+                <select name="serviceId" required>
+                    <option value="">Изберете</option>
+                    <option th:each="s : ${services}" th:value="${s.id}" th:text="${s.name()}"
+                            th:selected="${chosenService != null and chosenService.id == s.id}"></option>
+                </select>
+            </label>
+            <label>Дата <input type="date" name="date" required th:value="${chosenDate}"></label>
+            <button type="submit">Покажи часовете</button>
+        </form>
+        <div th:if="${slots != null}">
+            <p th:if="${slots.isEmpty()}" class="empty">Няма свободни часове за този ден.</p>
+            <div th:if="${!slots.isEmpty()}" class="slots">
+                <form th:each="slot : ${slots}" th:action="@{/reception/patients/{id}/appointments(id=${patient.id})}" method="post" class="inline">
+                    <input type="hidden" name="doctorId" th:value="${chosenDoctor.id}">
+                    <input type="hidden" name="serviceId" th:value="${chosenService.id}">
+                    <input type="hidden" name="startsAt" th:value="${slot}">
+                    <button type="submit" class="slot" th:text="${#temporals.format(slot, 'HH:mm')}"></button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Списък за чакане</h2>
+        <p class="muted">Ако няма свободен час, пациентът се записва и се уведомява, когато се освободи час в избрания ден.</p>
+        <form th:action="@{/reception/patients/{id}/waitlist(id=${patient.id})}" method="post" class="row wrap">
+            <label>Лекар
+                <select name="doctorId" required>
+                    <option th:each="d : ${doctors}" th:value="${d.id}" th:text="${d.fullName()}"></option>
+                </select>
+            </label>
+            <label>Желана дата <input type="date" name="date" required></label>
+            <button type="submit">Запиши в списъка</button>
+        </form>
+    </div>
+</section>
+</body>
+</html>
