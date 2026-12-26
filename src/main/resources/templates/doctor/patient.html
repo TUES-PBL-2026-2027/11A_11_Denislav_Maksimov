@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Картон · Клиника</title></head>
+<body>
+<section>
+    <h1 th:text="${patient.fullName()}"></h1>
+    <p class="muted">ЕГН <span th:text="${maskedEgn}"></span> · <span th:text="${patient.phone}"></span></p>
+    <div class="grid-2">
+        <div class="card">
+            <h2>Алергии</h2>
+            <ul class="list">
+                <li th:each="a : ${allergies}" th:text="${a.substance + ' (' + a.severity + ')'}"></li>
+            </ul>
+            <p th:if="${allergies.isEmpty()}" class="empty">Няма записани алергии.</p>
+            <h2>Хронични състояния</h2>
+            <ul class="list">
+                <li th:each="c : ${conditions}" th:text="${c.name}"></li>
+            </ul>
+            <p th:if="${conditions.isEmpty()}" class="empty">Няма записани.</p>
+        </div>
+        <div class="card">
+            <h2>Визити</h2>
+            <ul class="list">
+                <li th:each="v : ${visits}">
+                    <a th:if="${v.appointment.doctor.id == doctor.id}" th:href="@{/doctor/visits/{id}(id=${v.id})}"
+                       th:text="${#temporals.format(v.appointment.startsAt, 'dd.MM.yyyy')}"></a>
+                    <span th:unless="${v.appointment.doctor.id == doctor.id}"
+                          th:text="${#temporals.format(v.appointment.startsAt, 'dd.MM.yyyy')}"></span>
+                    · <span th:text="${v.appointment.service.name()}"></span>
+                    · <span th:text="${v.diagnosis != null ? v.diagnosis.code : '—'}"></span>
+                </li>
+            </ul>
+            <p th:if="${visits.isEmpty()}" class="empty">Няма визити.</p>
+        </div>
+    </div>
+    <div class="card">
+        <h2>Лабораторни резултати</h2>
+        <table th:if="${!labResults.isEmpty()}">
+            <thead><tr><th>Анализ</th><th>Статус</th><th>Резултат</th></tr></thead>
+            <tbody>
+            <tr th:each="e : ${labResults}">
+                <td th:text="${e.order().testType.name}"></td>
+                <td th:text="${e.order().status.label()}"></td>
+                <td th:text="${e.result().isPresent() ? e.result().get().value : '—'}"></td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${labResults.isEmpty()}" class="empty">Няма лабораторни поръчки.</p>
+    </div>
+</section>
+</body>
+</html>

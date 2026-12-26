@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Преглед · Клиника</title></head>
+<body>
+<section>
+    <h1>Преглед: <a th:href="@{/doctor/patients/{id}(id=${patient.id})}" th:text="${patient.fullName()}"></a></h1>
+    <p class="muted">
+        ЕГН <span th:text="${maskedEgn}"></span> ·
+        <span th:text="${visit.appointment.service.name()}"></span> ·
+        <span th:text="${#temporals.format(visit.appointment.startsAt, 'dd.MM.yyyy HH:mm')}"></span>
+        <span class="badge" th:if="${visit.locked}">заключена</span>
+    </p>
+
+    <div class="grid-2">
+        <div class="card">
+            <h2>Алергии и състояния</h2>
+            <ul class="list">
+                <li th:each="a : ${allergies}" class="warn-text">
+                    Алергия: <span th:text="${a.substance}"></span> (<span th:text="${a.severity}"></span>)
+                </li>
+                <li th:each="c : ${conditions}" th:text="${c.name}"></li>
+            </ul>
+            <p th:if="${allergies.isEmpty() and conditions.isEmpty()}" class="empty">Няма записани.</p>
+            <h3>Измервания</h3>
+            <ul class="list">
+                <li th:each="m : ${measurements}">
+                    <span th:text="${#temporals.format(m.measuredAt, 'dd.MM HH:mm')}"></span>:
+                    <span th:if="${m.weightKg != null}" th:text="'тегло ' + ${m.weightKg} + ' кг · '"></span>
+                    <span th:if="${m.temperatureC != null}" th:text="'t ' + ${m.temperatureC} + ' °C · '"></span>
+                    <span th:if="${m.pulse != null}" th:text="'пулс ' + ${m.pulse} + ' · '"></span>
+                    <span th:if="${m.systolic != null}" th:text="'налягане ' + ${m.systolic} + '/' + ${m.diastolic}"></span>
+                </li>
+            </ul>
+        </div>
+
+        <div class="card">
+            <h2>Преглед</h2>
+            <form th:unless="${visit.locked}" th:action="@{/doctor/visits/{id}/examination(id=${visit.id})}" method="post" class="stack">
+                <label>Оплаквания <textarea name="complaint" rows="3" maxlength="2000" th:text="${visit.complaint}"></textarea></label>
+                <label>Диагноза (МКБ-10 код) <input name="diagnosisCode" maxlength="10" placeholder="напр. J06.9"
+                                                    th:value="${visit.diagnosis != null ? visit.diagnosis.code : ''}"></label>
+                <label>Лечение <textarea name="treatment" rows="3" maxlength="2000" th:text="${visit.treatment}"></textarea></label>
+                <label>Препоръки <textarea name="recommendations" rows="2" maxlength="2000" th:text="${visit.recommendations}"></textarea></label>
+                <button type="submit" class="primary">Запази прегледа</button>
+            </form>
+            <dl th:if="${visit.locked}">
+                <dt>Оплаквания</dt><dd th:text="${visit.complaint}"></dd>
+                <dt>Диагноза</dt><dd th:text="${visit.diagnosis != null ? visit.diagnosis.code + ' ' + visit.diagnosis.name : '—'}"></dd>
+                <dt>Лечение</dt><dd th:text="${visit.treatment}"></dd>
+                <dt>Препоръки</dt><dd th:text="${visit.recommendations}"></dd>
+            </dl>
+            <form th:unless="${visit.locked}" th:action="@{/doctor/visits/{id}/close(id=${visit.id})}" method="post" class="inline">
+                <button type="submit" class="danger" onclick="return confirm('След приключване визитата се заключва. Продължаваме ли?')">Приключи и заключи визитата</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card" th:unless="${visit.locked}">
+        <h2>Рецепта</h2>
+        <form th:action="@{/doctor/visits/{id}/prescriptions(id=${visit.id})}" method="post" class="stack">
+            <div class="row wrap" th:each="row : ${#numbers.sequence(1, 3)}">
+                <label>Лекарство
+                    <select name="medicineId">
+                        <option value="">—</option>
+                        <option th:each="m : ${medicines}" th:value="${m.id}" th:text="${m.name + ' (' + m.activeSubstance + ')'}"></option>
+                    </select>
+                </label>
+                <label>Доза <input name="dose" maxlength="100" placeholder="напр. 1 таблетка"></label>
+                <label>Пъти на ден <input name="timesPerDay" type="number" min="1" max="12"></label>
+                <label>Дни <input name="durationDays" type="number" min="1" max="365"></label>
+            </div>
+            <button type="submit">Издай рецептата</button>
+        </form>
+    </div>
+    <div class="card">
+        <h2>Издадени рецепти</h2>
+        <div th:each="p : ${prescriptions}" class="subcard">
+            <strong th:text="${'Рецепта ' + p.number + ' · ' + #temporals.format(p.issuedOn, 'dd.MM.yyyy')}"></strong>
+            <ul class="list">
+                <li th:each="item : ${p.items}" th:text="${item.medicine.name + ' · ' + item.dose + ' · ' + item.timesPerDay + ' на ден · ' + item.durationDays + ' дни'}"></li>
+            </ul>
+        </div>
+        <p th:if="${prescriptions.isEmpty()}" class="empty">Няма рецепти за тази визита.</p>
+    </div>
+
+    <div class="card" th:if="${visit.locked}">
+        <h2>Документ</h2>
+        <form th:action="@{/doctor/visits/{id}/documents(id=${visit.id})}" method="post" class="stack">
+            <label>Вид
+                <select name="type" required>
+                    <option th:each="t : ${documentTypes}" th:value="${t.name()}" th:text="${t.label()}"></option>
+                </select>
+            </label>
+            <label>Текст / бележка <textarea name="details" rows="2" maxlength="500"></textarea></label>
+            <div class="row wrap">
+                <label>Важи от <input type="date" name="validFrom"></label>
+                <label>Важи до <input type="date" name="validTo"></label>
+            </div>
+            <p class="muted">За болничен лист, служебна бележка и удостоверение попълнете периода „важи от–до“.</p>
+            <button type="submit">Издай документ</button>
+        </form>
+    </div>
+    <div class="card">
+        <h2>Издадени документи</h2>
+        <ul class="list">
+            <li th:each="d : ${documents}">
+                <span th:text="${d.type().label() + ' ' + d.number}"></span>
+                · <a th:href="@{/doctor/documents/{id}/pdf(id=${d.id})}" target="_blank" rel="noopener">PDF</a>
+            </li>
+        </ul>
+        <p th:if="${documents.isEmpty()}" class="empty">Няма издадени документи.</p>
+        <p th:unless="${visit.locked}" class="muted">Документ се издава след приключване на визитата.</p>
+    </div>
+
+    <div class="card" th:unless="${visit.locked}">
+        <h2>Лабораторни изследвания</h2>
+        <form th:action="@{/doctor/visits/{id}/lab-orders(id=${visit.id})}" method="post" class="row wrap">
+            <label>Вид анализ
+                <select name="testTypeId" required>
+                    <option value="">Изберете</option>
+                    <option th:each="t : ${labTests}" th:value="${t.id}" th:text="${t.name + ' (' + t.unit + ')'}"></option>
+                </select>
+            </label>
+            <button type="submit">Поръчай</button>
+        </form>
+    </div>
+    <div class="card">
+        <table th:if="${!labOrders.isEmpty()}">
+            <thead><tr><th>Анализ</th><th>Статус</th><th>Резултат</th></tr></thead>
+            <tbody>
+            <tr th:each="e : ${labOrders}">
+                <td th:text="${e.order().testType.name}"></td>
+                <td th:text="${e.order().status.label()}"></td>
+                <td>
+                    <span th:if="${e.result().isPresent()}">
+                        <span th:text="${e.result().get().value + ' ' + e.order().testType.unit}"></span>
+                        <span class="badge warn" th:if="${e.result().get().outOfRange}">извън нормата</span>
+                    </span>
+                    <span th:unless="${e.result().isPresent()}" class="muted">очаква се</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${labOrders.isEmpty()}" class="empty">Няма поръчани анализи.</p>
+    </div>
+
+    <div class="card">
+        <h2>Файлове</h2>
+        <form th:unless="${visit.locked}" th:action="@{/doctor/visits/{id}/attachments(id=${visit.id})}" method="post"
+              enctype="multipart/form-data" class="row wrap">
+            <label>PDF, PNG или JPEG (до 5 MB) <input type="file" name="file" accept="application/pdf,image/png,image/jpeg" required></label>
+            <button type="submit">Качи</button>
+        </form>
+        <ul class="list">
+            <li th:each="f : ${attachments}">
+                <a th:href="@{/doctor/attachments/{id}(id=${f.id})}" target="_blank" rel="noopener" th:text="${f.fileName}"></a>
+            </li>
+        </ul>
+    </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Днешни часове · Клиника</title></head>
+<body>
+<section>
+    <h1>Часове за <span th:text="${#temporals.format(today, 'dd.MM.yyyy')}"></span></h1>
+    <p class="muted" th:text="'Д-р ' + ${doctor.fullName()}"></p>
+    <div class="card">
+        <table th:if="${!appointments.isEmpty()}">
+            <thead><tr><th>Час</th><th>Пациент</th><th>Услуга</th><th>Статус</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="a : ${appointments}">
+                <td th:text="${#temporals.format(a.startsAt, 'HH:mm')}"></td>
+                <td><a th:href="@{/doctor/patients/{id}(id=${a.patient.id})}" th:text="${a.patient.fullName()}"></a></td>
+                <td th:text="${a.service.name()}"></td>
+                <td th:text="${a.status.label()}"></td>
+                <td>
+                    <form th:if="${a.status.isActive()}" th:action="@{/doctor/appointments/{id}/start(id=${a.id})}" method="post" class="inline">
+                        <button type="submit" class="primary">Започни преглед</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${appointments.isEmpty()}" class="empty">Нямате часове за днес.</p>
+    </div>
+</section>
+</body>
+</html>
