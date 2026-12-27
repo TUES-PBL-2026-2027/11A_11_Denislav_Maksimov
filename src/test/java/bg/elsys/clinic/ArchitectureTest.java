@@ -1,0 +1,36 @@
+package bg.elsys.clinic;
+
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchRule;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+/**
+ * The layers may only depend downwards: web -> service -> repository and domain.
+ * The domain knows nothing about the others, and the web layer never talks to repositories directly.
+ */
+@AnalyzeClasses(packagesOf = ClinicApplication.class, importOptions = ImportOption.DoNotIncludeTests.class)
+class ArchitectureTest {
+
+    @ArchTest
+    static final ArchRule controllersDoNotUseRepositories = noClasses()
+            .that().resideInAPackage("..web..")
+            .should().dependOnClassesThat().resideInAPackage("..repository..");
+
+    @ArchTest
+    static final ArchRule domainDoesNotDependOnOuterLayers = noClasses()
+            .that().resideInAPackage("..domain..")
+            .should().dependOnClassesThat().resideInAnyPackage("..service..", "..web..", "..infrastructure..", "..config..");
+
+    @ArchTest
+    static final ArchRule servicesDoNotKnowTheWeb = noClasses()
+            .that().resideInAPackage("..service..")
+            .should().dependOnClassesThat().resideInAPackage("..web..");
+
+    @ArchTest
+    static final ArchRule pricingDoesNotUseRepositories = noClasses()
+            .that().resideInAPackage("..pricing..")
+            .should().dependOnClassesThat().resideInAPackage("..repository..");
+}
