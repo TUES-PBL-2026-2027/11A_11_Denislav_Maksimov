@@ -12,4 +12,6 @@ public interface DocumentRenderer {
 
     /** @param verificationUrl the address that the QR code on the document points to */
     byte[] render(MedicalDocument document, URI verificationUrl);
+
+    byte[] render(PrintedForm form);
 }

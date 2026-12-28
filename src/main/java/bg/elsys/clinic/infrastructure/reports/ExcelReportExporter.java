@@ -48,7 +48,12 @@ public class ExcelReportExporter implements ReportExporter {
                 Row row = sheet.createRow(index + 1);
                 List<String> values = rows.get(index);
                 for (int column = 0; column < values.size(); column++) {
-                    row.createCell(column).setCellValue(values.get(column));
+                    String value = values.get(column);
+                    if (value.matches("\\d{1,9}")) {
+                        row.createCell(column).setCellValue(Integer.parseInt(value)); // a number Excel can sum
+                    } else {
+                        row.createCell(column).setCellValue(value);
+                    }
                 }
             }
             for (int column = 0; column < headers.size(); column++) {
