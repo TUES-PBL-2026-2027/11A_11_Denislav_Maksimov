@@ -1,4 +1,5 @@
-# Compiles the project and runs every test on each push and pull request, then checks that the image builds.
+# On each push and pull request: compiles the project, runs every test and tries the start files on Linux and on
+# Windows, then checks that the image builds.
 name: Build
 
 on:
@@ -11,7 +12,11 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,11 +25,37 @@ jobs:
           java-version: "21"
           cache: maven
       - run: ./mvnw -B verify
+        shell: bash
       - name: Keep the coverage report
+        if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: coverage
           path: target/site/jacoco
+
+  # A fresh clone must start with one file, as the README says.
+  start:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            file: ./start.command
+          - os: windows-latest
+            file: ./start.bat
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Start the clinic and open its login page
+        shell: bash
+        run: |
+          ${{ matrix.file }} &
+          curl --retry 90 --retry-delay 2 --retry-all-errors --silent --fail --output /dev/null http://localhost:8080/login
 
   image:
     runs-on: ubuntu-latest

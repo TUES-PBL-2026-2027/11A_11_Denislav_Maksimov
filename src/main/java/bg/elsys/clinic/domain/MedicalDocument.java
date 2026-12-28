@@ -110,11 +110,11 @@ public abstract class MedicalDocument extends BaseEntity {
         return issuedAt;
     }
 
-    public final LocalDate getValidFrom() {
+    public LocalDate getValidFrom() {
         return validFrom;
     }
 
-    public final LocalDate getValidTo() {
+    public LocalDate getValidTo() {
         return validTo;
     }
 
