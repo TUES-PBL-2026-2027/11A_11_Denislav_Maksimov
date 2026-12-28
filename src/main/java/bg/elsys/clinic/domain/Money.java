@@ -1,5 +1,8 @@
 package bg.elsys.clinic.domain;
 
+import java.math.BigDecimal;
+import java.util.regex.Pattern;
+
 /**
  * An amount of money in euro cents (1 € = 100 cents). Amounts are whole numbers, so
  * there are no rounding errors when money is added or split between the patient and the NHIF.
@@ -11,16 +14,16 @@ public record Money(long cents) {
     private static final int PERCENT_BASE = 100;
     private static final int HALF = PERCENT_BASE / 2;
     private static final int CENTS_PER_EURO = 100;
+    private static final int CENT_DIGITS = 2;
+    private static final Pattern AMOUNT = Pattern.compile("\\d{1,12}(\\.\\d{1," + CENT_DIGITS + "})?");
 
+    /** Reads an amount such as "40", "40,5" or "40.50". Anything else is refused. */
     public static Money ofEuros(String euros) {
-        String[] parts = euros.trim().split("[.,]");
-        long whole = Long.parseLong(parts[0]);
-        long fraction = 0;
-        if (parts.length > 1) {
-            String digits = (parts[1] + "00").substring(0, 2);
-            fraction = Long.parseLong(digits);
+        String text = euros.trim().replace(',', '.');
+        if (!AMOUNT.matcher(text).matches()) {
+            throw new IllegalArgumentException("Невалидна сума: " + euros);
         }
-        return new Money(whole * CENTS_PER_EURO + fraction);
+        return new Money(new BigDecimal(text).movePointRight(CENT_DIGITS).longValueExact());
     }
 
     public Money plus(Money other) {

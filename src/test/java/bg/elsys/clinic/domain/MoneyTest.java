@@ -38,6 +38,8 @@ class MoneyTest {
 
     @Test
     void rejectsMalformedAmounts() {
-        assertThatThrownBy(() -> Money.ofEuros("abc")).isInstanceOf(RuntimeException.class);
+        for (String wrong : new String[]{"abc", "", "-5", "1.2.3", "40,567"}) {
+            assertThatThrownBy(() -> Money.ofEuros(wrong)).as(wrong).isInstanceOf(IllegalArgumentException.class);
+        }
     }
 }
