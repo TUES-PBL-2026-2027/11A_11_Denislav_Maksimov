@@ -10,12 +10,15 @@ import bg.elsys.clinic.repository.AppointmentRepository;
 import bg.elsys.clinic.repository.StaffRepository;
 import bg.elsys.clinic.repository.UnavailabilityRepository;
 import bg.elsys.clinic.repository.WorkingHoursRepository;
+import bg.elsys.clinic.service.event.StaffDeactivated;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -34,15 +37,17 @@ public class StaffService {
     private final UnavailabilityRepository unavailability;
     private final AppointmentRepository appointments;
     private final AccountService accounts;
+    private final ApplicationEventPublisher events;
 
     public StaffService(StaffRepository staff, WorkingHoursRepository workingHours,
                         UnavailabilityRepository unavailability, AppointmentRepository appointments,
-                        AccountService accounts) {
+                        AccountService accounts, ApplicationEventPublisher events) {
         this.staff = staff;
         this.workingHours = workingHours;
         this.unavailability = unavailability;
         this.appointments = appointments;
         this.accounts = accounts;
+        this.events = events;
     }
 
     @Transactional
@@ -87,9 +92,17 @@ public class StaffService {
         return workingHours.save(new WorkingHours(employee, day, start, end));
     }
 
+    /** Makes the day a day off. Appointments that are already booked stay. */
+    @Transactional
+    public void removeWorkingHours(Long staffId, DayOfWeek day) {
+        workingHours.findByStaffAndDayOfWeek(get(staffId), day).ifPresent(workingHours::delete);
+    }
+
+    /** The doctor's week, Monday first. */
     @Transactional(readOnly = true)
     public List<WorkingHours> workingHoursOf(Long staffId) {
-        return workingHours.findByStaff(get(staffId));
+        return workingHours.findByStaff(get(staffId)).stream()
+                .sorted(Comparator.comparing(WorkingHours::getDayOfWeek)).toList();
     }
 
     /**
@@ -110,7 +123,15 @@ public class StaffService {
         return unavailability.findByStaffOrderByStartsAtAsc(get(staffId));
     }
 
-    /** A deactivated employee keeps their history, but gets no new appointments. */
+    @Transactional
+    public void removeUnavailability(Long staffId, Long unavailabilityId) {
+        Unavailability absence = unavailability.findById(unavailabilityId)
+                .filter(found -> found.getStaff().getId().equals(staffId))
+                .orElseThrow(() -> new DomainRuleViolation("Отсъствието не е намерено"));
+        unavailability.delete(absence);
+    }
+
+    /** A deactivated employee keeps their history, but gets no new appointments and is signed out at once. */
     @Transactional
     public void setActive(Long staffId, boolean active) {
         Staff employee = get(staffId);
@@ -118,6 +139,7 @@ public class StaffService {
             employee.activate();
         } else {
             employee.deactivate();
+            events.publishEvent(new StaffDeactivated(employee.getUserAccount().getUsername()));
         }
     }
 }

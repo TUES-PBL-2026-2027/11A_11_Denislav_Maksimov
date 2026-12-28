@@ -7,5 +7,6 @@ public enum AuditAction {
     READ,
     CREATE,
     UPDATE,
+    DELETE,
     SIGN_IN
 }

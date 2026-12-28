@@ -40,6 +40,12 @@ public class AuditService {
         return auditLog.findByPatientIdOrderByOccurredAtDesc(patientId);
     }
 
+    /** Who created and changed one record, oldest first. Plain reads are left out. */
+    @Transactional(readOnly = true)
+    public List<AuditLogEntry> changesOf(String entity, Long entityId) {
+        return auditLog.findByEntityAndEntityIdAndActionNotOrderByOccurredAtAsc(entity, entityId, AuditAction.READ);
+    }
+
     static String currentUsername() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()) {

@@ -12,4 +12,8 @@ public interface AuditLogRepository extends JpaRepository<AuditLogEntry, Long> {
     List<AuditLogEntry> findByPatientIdAndActionOrderByOccurredAtDesc(Long patientId, AuditAction action);
 
     List<AuditLogEntry> findByPatientIdOrderByOccurredAtDesc(Long patientId);
+
+    /** The history of one record without the plain reads, oldest first. */
+    List<AuditLogEntry> findByEntityAndEntityIdAndActionNotOrderByOccurredAtAsc(String entity, Long entityId,
+                                                                               AuditAction action);
 }

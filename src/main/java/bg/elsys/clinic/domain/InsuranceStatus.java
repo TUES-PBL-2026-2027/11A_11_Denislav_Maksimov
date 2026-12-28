@@ -9,5 +9,14 @@ public enum InsuranceStatus {
     /** Not insured: the patient pays the full price. */
     UNINSURED,
     /** Exempt by law (for example some children and pensioners): the service is free for the patient. */
-    EXEMPT
+    EXEMPT;
+
+    /** The Bulgarian name shown to the user. */
+    public String label() {
+        return switch (this) {
+            case INSURED -> "осигурен";
+            case UNINSURED -> "неосигурен";
+            case EXEMPT -> "освободен от плащане";
+        };
+    }
 }

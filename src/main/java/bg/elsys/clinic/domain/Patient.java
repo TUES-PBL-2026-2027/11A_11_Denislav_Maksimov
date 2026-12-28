@@ -9,6 +9,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -17,6 +18,9 @@ import java.util.Objects;
 @Entity
 @Table(name = "patient")
 public class Patient extends BaseEntity {
+
+    /** The blood types that can be chosen, with the Rh factor. */
+    public static final List<String> BLOOD_TYPES = List.of("0+", "0-", "A+", "A-", "B+", "B-", "AB+", "AB-");
 
     @OneToOne
     @JoinColumn(name = "user_account_id", unique = true)
@@ -152,11 +156,20 @@ public class Patient extends BaseEntity {
         }
     }
 
-    public void updateMedicalProfile(String bloodType, InsuranceStatus insuranceStatus) {
-        this.bloodType = blankToNull(bloodType);
+    /** An empty value means that the blood type is not known. */
+    public void updateBloodType(String bloodType) {
+        String chosen = blankToNull(bloodType);
+        if (chosen != null && !BLOOD_TYPES.contains(chosen)) {
+            throw new IllegalArgumentException("Непозната кръвна група: " + chosen);
+        }
+        this.bloodType = chosen;
+    }
+
+    public void updateInsurance(InsuranceStatus insuranceStatus) {
         this.insuranceStatus = Objects.requireNonNull(insuranceStatus, "insuranceStatus");
     }
 
+    /** {@code null} removes the personal doctor. */
     public void assignPersonalDoctor(Staff doctor) {
         this.personalDoctor = doctor;
     }

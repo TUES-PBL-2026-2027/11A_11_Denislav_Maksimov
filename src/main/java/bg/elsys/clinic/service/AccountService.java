@@ -1,9 +1,12 @@
 package bg.elsys.clinic.service;
 
+import bg.elsys.clinic.domain.AuditAction;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.Role;
 import bg.elsys.clinic.domain.UserAccount;
 import bg.elsys.clinic.repository.UserAccountRepository;
+import bg.elsys.clinic.service.event.PasswordReset;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,11 +30,16 @@ public class AccountService {
     private final UserAccountRepository accounts;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
-    public AccountService(UserAccountRepository accounts, PasswordEncoder passwordEncoder, Clock clock) {
+    public AccountService(UserAccountRepository accounts, PasswordEncoder passwordEncoder, Clock clock,
+                          AuditService audit, ApplicationEventPublisher events) {
         this.accounts = accounts;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.audit = audit;
+        this.events = events;
     }
 
     @Transactional
@@ -67,6 +75,23 @@ public class AccountService {
         }
         requirePasswordRules(newPassword);
         account.changePasswordHash(passwordEncoder.encode(newPassword));
+    }
+
+    /**
+     * Sets a new password for someone who forgot theirs, unlocks the account and ends its open sessions.
+     * Administrators change their own password with {@link #changePassword}, which asks for the current one.
+     */
+    @Transactional
+    public void resetPassword(String username, String newPassword) {
+        UserAccount account = accounts.findByUsernameIgnoreCase(username == null ? "" : username.trim())
+                .orElseThrow(() -> new DomainRuleViolation("Няма потребител с това име"));
+        if (account.getUsername().equalsIgnoreCase(AuditService.currentUsername())) {
+            throw new DomainRuleViolation("Своята парола сменете от „Моят профил“");
+        }
+        requirePasswordRules(newPassword);
+        account.changePasswordHash(passwordEncoder.encode(newPassword));
+        audit.record(AuditAction.UPDATE, "UserAccount", account.getId(), null);
+        events.publishEvent(new PasswordReset(account.getUsername()));
     }
 
     @Transactional(readOnly = true)
