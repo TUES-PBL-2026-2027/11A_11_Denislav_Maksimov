@@ -1,6 +1,8 @@
 package bg.elsys.clinic.domain;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -21,11 +23,10 @@ class DocumentTemplateTest {
 
     @Test
     void everyDocumentStartsWithTheSameHeader() {
-        MedicalDocument sick = DocumentFactory.create(DocumentType.SICK_LEAVE, visit,
-                new DocumentDraft("грип", LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 5)),
-                "SL-2026-000001", CODE, ISSUED);
-        MedicalDocument referral = DocumentFactory.create(DocumentType.REFERRAL, visit,
-                new DocumentDraft("към кардиолог", null, null), "REF-2026-000002", CODE, ISSUED);
+        MedicalDocument sick = DocumentType.SICK_LEAVE.create(header("SL-2026-000001"),
+                new DocumentDraft("грип", LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 5)));
+        MedicalDocument referral = DocumentType.REFERRAL.create(header("REF-2026-000002"),
+                new DocumentDraft("към кардиолог", null, null));
 
         assertThat(sick.contentLines().get(0)).isEqualTo("Клиника");
         assertThat(sick.contentLines().get(1)).isEqualTo("Номер: SL-2026-000001");
@@ -35,44 +36,73 @@ class DocumentTemplateTest {
 
     @Test
     void sickLeaveCountsBothEndDays() {
-        SickLeave leave = (SickLeave) DocumentFactory.create(DocumentType.SICK_LEAVE, visit,
-                new DocumentDraft(null, LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 5)),
-                "SL-1", CODE, ISSUED);
+        SickLeave leave = (SickLeave) DocumentType.SICK_LEAVE.create(header("SL-1"),
+                new DocumentDraft(null, LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 5)));
         assertThat(leave.days()).isEqualTo(3);
     }
 
     @Test
     void periodDocumentsAreValidOnlyInsideThePeriod() {
-        MedicalCertificate certificate = (MedicalCertificate) DocumentFactory.create(DocumentType.MEDICAL_CERTIFICATE,
-                visit, new DocumentDraft("работа", LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 10)),
-                "CERT-1", CODE, ISSUED);
+        MedicalCertificate certificate = (MedicalCertificate) DocumentType.MEDICAL_CERTIFICATE.create(header("CERT-1"),
+                new DocumentDraft("работа", LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 10)));
         assertThat(certificate.isValidOn(LocalDate.of(2026, 12, 3))).isTrue();
         assertThat(certificate.isValidOn(LocalDate.of(2026, 12, 11))).isFalse();
     }
 
     @Test
     void referralHasNoValidityPeriod() {
-        MedicalDocument referral = DocumentFactory.create(DocumentType.REFERRAL, visit,
-                new DocumentDraft("x", null, null), "REF-1", CODE, ISSUED);
+        MedicalDocument referral = DocumentType.REFERRAL.create(header("REF-1"),
+                new DocumentDraft("x", null, null));
         assertThat(referral).isNotInstanceOf(HasValidityPeriod.class);
-        assertThat(DocumentType.REFERRAL.hasValidityPeriod()).isFalse();
     }
 
     @Test
     void sickLeaveWithoutPeriodIsRefused() {
-        assertThatThrownBy(() -> DocumentFactory.create(DocumentType.SICK_LEAVE, visit,
-                new DocumentDraft(null, null, null), "SL-2", CODE, ISSUED))
+        assertThatThrownBy(() -> DocumentType.SICK_LEAVE.create(header("SL-2"),
+                new DocumentDraft(null, null, null)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("дата");
     }
 
     @Test
     void diagnosisIsNotPrintedOnTheDocument() {
-        MedicalDocument sick = DocumentFactory.create(DocumentType.SICK_LEAVE, visit,
-                new DocumentDraft("грип", LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 5)),
-                "SL-3", CODE, ISSUED);
+        MedicalDocument sick = DocumentType.SICK_LEAVE.create(header("SL-3"),
+                new DocumentDraft("грип", LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 5)));
         List<String> lines = sick.contentLines();
         assertThat(String.join("\n", lines)).doesNotContain("J06.9");
+    }
+
+    @ParameterizedTest
+    @EnumSource(DocumentType.class)
+    void everyKindCreatesItsOwnDocument(DocumentType type) {
+        LocalDate day = LocalDate.of(2026, 12, 3);
+
+        MedicalDocument document = type.create(header("N-1"), new DocumentDraft("подробности", day, day));
+
+        assertThat(document.type()).isEqualTo(type);
+        assertThat(document.title()).isEqualTo(type.label());
+    }
+
+    @Test
+    void periodThatEndsBeforeItStartsIsRefused() {
+        DocumentDraft draft = new DocumentDraft(null, LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 3));
+
+        assertThatThrownBy(() -> DocumentType.SCHOOL_NOTE.create(header("SCH-1"), draft))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void sickLeaveCanBeAtMostAYear() {
+        LocalDate first = LocalDate.of(2026, 1, 1);
+
+        assertThat(DocumentType.SICK_LEAVE.create(header("SL-4"), new DocumentDraft(null, first, first.plusDays(364))))
+                .isNotNull();
+        assertThatThrownBy(() -> DocumentType.SICK_LEAVE.create(header("SL-5"),
+                new DocumentDraft(null, first, first.plusDays(365)))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private DocumentHeader header(String number) {
+        return new DocumentHeader(visit, number, CODE, ISSUED);
     }
 
     private static Visit visitWithDoctorAndPatient() {

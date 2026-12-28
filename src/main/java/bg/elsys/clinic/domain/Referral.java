@@ -2,7 +2,6 @@ package bg.elsys.clinic.domain;
 
 import jakarta.persistence.Entity;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -11,25 +10,16 @@ import java.util.List;
 @Entity
 public class Referral extends MedicalDocument {
 
-    @Override
-    public DocumentType type() {
-        return DocumentType.REFERRAL;
-    }
-
     protected Referral() {
     }
 
-    Referral(Visit visit, String number, String verificationCode, LocalDateTime issuedAt, String target) {
-        super(visit, number, verificationCode, issuedAt, requireTarget(target), null, null);
-    }
-
-    private static String requireTarget(String target) {
-        return Texts.required(target, "Посочете към кого е направлението");
+    Referral(DocumentHeader header, DocumentDraft draft) {
+        super(header, Texts.required(draft.details(), "Посочете към кого е направлението"), null, null);
     }
 
     @Override
-    public String title() {
-        return DocumentType.REFERRAL.label();
+    public DocumentType type() {
+        return DocumentType.REFERRAL;
     }
 
     @Override

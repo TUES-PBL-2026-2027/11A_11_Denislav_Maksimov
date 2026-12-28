@@ -2,8 +2,6 @@ package bg.elsys.clinic.domain;
 
 import jakarta.persistence.Entity;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -12,39 +10,22 @@ import java.util.List;
 @Entity
 public class MedicalCertificate extends MedicalDocument implements HasValidityPeriod {
 
-    @Override
-    public DocumentType type() {
-        return DocumentType.MEDICAL_CERTIFICATE;
-    }
-
     protected MedicalCertificate() {
     }
 
-    MedicalCertificate(Visit visit, String number, String verificationCode, LocalDateTime issuedAt,
-                       String purpose, LocalDate validFrom, LocalDate validTo) {
-        super(visit, number, verificationCode, issuedAt, Texts.required(purpose, "Посочете целта"),
-                validFrom, validTo);
-        requirePeriod(validFrom, validTo);
+    MedicalCertificate(DocumentHeader header, DocumentDraft draft) {
+        super(header, Texts.required(draft.details(), "Посочете целта"), draft.validFrom(), draft.validTo());
+        requirePeriod(draft.validFrom(), draft.validTo());
     }
 
     @Override
-    public String title() {
-        return DocumentType.MEDICAL_CERTIFICATE.label();
+    public DocumentType type() {
+        return DocumentType.MEDICAL_CERTIFICATE;
     }
 
     @Override
     protected List<String> bodyLines() {
         return List.of("Цел: " + details(),
                 "Валиден от " + formatDate(getValidFrom()) + " до " + formatDate(getValidTo()));
-    }
-
-    @Override
-    public LocalDate validFrom() {
-        return getValidFrom();
-    }
-
-    @Override
-    public LocalDate validTo() {
-        return getValidTo();
     }
 }

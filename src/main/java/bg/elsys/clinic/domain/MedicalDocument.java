@@ -19,7 +19,7 @@ import java.util.List;
  * check it on the verification page without seeing the diagnosis.
  *
  * <p>This is the Template Method pattern: {@link #contentLines()} fixes the order of the lines that
- * every document has, and each subclass supplies its own title and body through {@link #bodyLines()}.
+ * every document has, and each subclass supplies its kind and its own {@link #bodyLines()}.
  */
 @Entity
 @Table(name = "medical_document")
@@ -54,26 +54,27 @@ public abstract class MedicalDocument extends BaseEntity {
     protected MedicalDocument() {
     }
 
-    protected MedicalDocument(Visit visit, String number, String verificationCode, LocalDateTime issuedAt,
-                              String details, LocalDate validFrom, LocalDate validTo) {
-        if (visit.getAppointment().getStatus() != AppointmentStatus.COMPLETED
-                && visit.getAppointment().getStatus() != AppointmentStatus.CONFIRMED) {
+    protected MedicalDocument(DocumentHeader header, String details, LocalDate validFrom, LocalDate validTo) {
+        AppointmentStatus status = header.visit().getAppointment().getStatus();
+        if (status != AppointmentStatus.COMPLETED && status != AppointmentStatus.CONFIRMED) {
             throw new DomainRuleViolation("Документ може да се издаде само след преглед");
         }
-        this.visit = visit;
-        this.number = number;
-        this.verificationCode = verificationCode;
-        this.issuedAt = issuedAt;
+        this.visit = header.visit();
+        this.number = header.number();
+        this.verificationCode = header.verificationCode();
+        this.issuedAt = header.issuedAt();
         this.details = Texts.optional(details);
         this.validFrom = validFrom;
         this.validTo = validTo;
     }
 
-    /** The kind of this document, used to pick its number prefix and its label. */
+    /** The kind of this document. It gives the document its name and the start of its number. */
     public abstract DocumentType type();
 
     /** The document's name, printed as its heading. */
-    public abstract String title();
+    public final String title() {
+        return type().label();
+    }
 
     /** The lines that are specific to this kind of document. */
     protected abstract List<String> bodyLines();
@@ -109,11 +110,11 @@ public abstract class MedicalDocument extends BaseEntity {
         return issuedAt;
     }
 
-    public LocalDate getValidFrom() {
+    public final LocalDate getValidFrom() {
         return validFrom;
     }
 
-    public LocalDate getValidTo() {
+    public final LocalDate getValidTo() {
         return validTo;
     }
 

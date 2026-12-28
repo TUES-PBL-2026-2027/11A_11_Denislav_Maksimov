@@ -3,7 +3,7 @@ package bg.elsys.clinic.service;
 import bg.elsys.clinic.config.ClinicProperties;
 import bg.elsys.clinic.domain.AuditAction;
 import bg.elsys.clinic.domain.DocumentDraft;
-import bg.elsys.clinic.domain.DocumentFactory;
+import bg.elsys.clinic.domain.DocumentHeader;
 import bg.elsys.clinic.domain.DocumentType;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.MedicalDocument;
@@ -29,6 +29,7 @@ import java.util.List;
 @Service
 public class DocumentService {
 
+    private static final int VERIFICATION_CODE_BYTES = 16;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final MedicalDocumentRepository documents;
@@ -64,9 +65,9 @@ public class DocumentService {
             throw new DomainRuleViolation("Документът се издава след приключване на визитата");
         }
         LocalDateTime now = LocalDateTime.now(clock);
-        String number = numbers.next(prefixOf(type), now.getYear());
-        MedicalDocument document = DocumentFactory.create(type, visit, draft, number, newVerificationCode(), now);
-        MedicalDocument saved = documents.save(document);
+        String number = numbers.next(type.numberPrefix(), now.getYear());
+        MedicalDocument saved = documents.save(
+                type.create(new DocumentHeader(visit, number, newVerificationCode(), now), draft));
         audit.record(AuditAction.CREATE, "MedicalDocument", saved.getId(), visit.getAppointment().getPatient().getId());
         return saved;
     }
@@ -95,17 +96,8 @@ public class DocumentService {
         return URI.create(properties.verificationBaseUrl() + "/" + document.getVerificationCode());
     }
 
-    private static String prefixOf(DocumentType type) {
-        return switch (type) {
-            case REFERRAL -> "REF";
-            case MEDICAL_CERTIFICATE -> "CERT";
-            case SCHOOL_NOTE -> "SCH";
-            case SICK_LEAVE -> "SL";
-        };
-    }
-
     private static String newVerificationCode() {
-        byte[] bytes = new byte[16];
+        byte[] bytes = new byte[VERIFICATION_CODE_BYTES];
         RANDOM.nextBytes(bytes);
         return HexFormat.of().formatHex(bytes);
     }

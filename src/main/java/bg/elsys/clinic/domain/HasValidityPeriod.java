@@ -7,11 +7,12 @@ import java.time.LocalDate;
  */
 public interface HasValidityPeriod {
 
-    LocalDate validFrom();
+    LocalDate getValidFrom();
 
-    LocalDate validTo();
+    LocalDate getValidTo();
 
+    /** True from the first to the last day, both included. */
     default boolean isValidOn(LocalDate day) {
-        return !day.isBefore(validFrom()) && !day.isAfter(validTo());
+        return !day.isBefore(getValidFrom()) && !day.isAfter(getValidTo());
     }
 }
