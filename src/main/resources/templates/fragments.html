@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- The staff's search box. Sent with POST, so that an ЕГН does not stay in the address bar. -->
+<form th:fragment="patient-search(action)" th:action="@{${action}}" method="post" class="row">
+    <label class="grow suggest-box">ЕГН, име или телефон
+        <input name="q" required minlength="2" maxlength="100" th:value="${q}"
+               th:attr="data-suggest=@{/api/patients}" data-kind="patients" data-submit="true">
+    </label>
+    <button type="submit" class="primary">Търси</button>
+</form>
+
+<!-- The results of a search by name or phone. -->
+<div th:fragment="patient-results(base, linkText)" th:if="${results != null}">
+    <table th:if="${!results.isEmpty()}">
+        <thead><tr><th>Пациент</th><th>Телефон</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="p : ${results}">
+            <td th:text="${p.fullName()}"></td>
+            <td th:text="${p.phone}"></td>
+            <td><a th:href="@{${base + p.id}}" th:text="${linkText}"></a></td>
+        </tr>
+        </tbody>
+    </table>
+    <p th:if="${results.isEmpty()}" class="empty">Няма пациенти с това търсене.</p>
+</div>
+
+<!-- Choosing a doctor, a service and a day, and then one of the free times. -->
+<div th:fragment="booking(pageUrl, bookUrl, waitlistUrl)">
+    <form th:action="@{${pageUrl}}" method="get" class="row wrap">
+        <label>Лекар
+            <select name="doctorId" required>
+                <option value="">Изберете</option>
+                <option th:each="d : ${doctors}" th:value="${d.id}" th:text="${d.fullName() + (d.specialty != null ? ' · ' + d.specialty : '')}"
+                        th:selected="${chosenDoctorId == d.id}"></option>
+            </select>
+        </label>
+        <label>Услуга
+            <select name="serviceId" required>
+                <option value="">Изберете</option>
+                <optgroup label="Услуги">
+                    <option th:each="s : ${services}" th:value="${s.id}" th:text="${s.name()}"
+                            th:selected="${chosenItem == '' + s.id}"></option>
+                </optgroup>
+                <optgroup label="Пакети" th:if="${!packages.isEmpty()}">
+                    <option th:each="p : ${packages}" th:value="${'P' + p.id}" th:text="${p.name() + ' (' + p.durationMinutes() + ' мин.)'}"
+                            th:selected="${chosenItem == 'P' + p.id}"></option>
+                </optgroup>
+            </select>
+        </label>
+        <label>Дата <input type="date" name="date" required th:min="${today}" th:value="${chosenDate}"></label>
+        <button type="submit" class="primary">Покажи свободните часове</button>
+    </form>
+    <div th:if="${slots != null}">
+        <p class="muted" th:text="${'Свободни часове за ' + #temporals.format(chosenDate, 'dd.MM.yyyy') + ':'}"></p>
+        <div th:if="${!slots.isEmpty()}" class="slots">
+            <form th:each="slot : ${slots}" th:action="@{${bookUrl}}" method="post" class="inline">
+                <input type="hidden" name="doctorId" th:value="${chosenDoctorId}">
+                <input type="hidden" name="serviceId" th:value="${chosenItem}">
+                <input type="hidden" name="startsAt" th:value="${slot}">
+                <button type="submit" class="slot" th:text="${#temporals.format(slot, 'HH:mm')}"></button>
+            </form>
+        </div>
+        <div th:if="${slots.isEmpty()}">
+            <p class="empty">Няма свободни часове за този ден. Изберете друг ден или запишете място в списъка за чакане.</p>
+            <form th:unless="${chosenDate.isBefore(today)}" th:action="@{${waitlistUrl}}" method="post" class="inline">
+                <input type="hidden" name="doctorId" th:value="${chosenDoctorId}">
+                <input type="hidden" name="date" th:value="${chosenDate}">
+                <button type="submit">Запиши в списъка за чакане за този ден</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Whom the patient is waiting for. -->
+<div th:fragment="waiting-list">
+    <table th:if="${!waiting.isEmpty()}">
+        <thead><tr><th>Желан ден</th><th>Лекар</th><th>Състояние</th></tr></thead>
+        <tbody>
+        <tr th:each="w : ${waiting}">
+            <td th:text="${#temporals.format(w.desiredDate, 'dd.MM.yyyy')}"></td>
+            <td th:text="${w.doctor.fullName()}"></td>
+            <td th:text="${w.notified ? 'уведомен за свободен час' : (w.desiredDate.isBefore(today) ? 'денят е минал' : 'чака')}"></td>
+        </tr>
+        </tbody>
+    </table>
+    <p th:if="${waiting.isEmpty()}" class="empty">Няма записи в списъка за чакане.</p>
+</div>
+
+<!-- Allergies, chronic conditions and blood type. The forms are sent to profileUrl. -->
+<div th:fragment="medical-profile" class="grid-2">
+    <div class="card">
+        <h2>Алергии</h2>
+        <ul class="list">
+            <li th:each="a : ${allergies}">
+                <span class="warn-text" th:text="${a.substance + ' (' + a.severity.label() + ')'}"></span>
+                <form th:action="@{${profileUrl + '/allergies/' + a.id + '/remove'}}" method="post" class="inline">
+                    <button type="submit" class="link danger" onclick="return confirm('Да се премахне ли алергията?')">Премахни</button>
+                </form>
+            </li>
+        </ul>
+        <p th:if="${allergies.isEmpty()}" class="empty">Няма записани алергии.</p>
+        <form th:action="@{${profileUrl + '/allergies'}}" method="post" class="row wrap">
+            <label class="grow">Вещество или лекарство <input name="substance" list="substances" maxlength="120" required></label>
+            <label>Тежест
+                <select name="severity">
+                    <option th:each="s : ${severities}" th:value="${s.name()}" th:text="${s.label()}"></option>
+                </select>
+            </label>
+            <button type="submit">Добави алергия</button>
+        </form>
+        <datalist id="substances">
+            <option th:each="m : ${medicines}" th:value="${m.name}"></option>
+        </datalist>
+    </div>
+    <div class="card">
+        <h2>Хронични заболявания</h2>
+        <ul class="list">
+            <li th:each="c : ${conditions}">
+                <span th:text="${c.name + (c.sinceYear != null ? ' (от ' + c.sinceYear + ' г.)' : '')}"></span>
+                <form th:action="@{${profileUrl + '/conditions/' + c.id + '/remove'}}" method="post" class="inline">
+                    <button type="submit" class="link danger" onclick="return confirm('Да се премахне ли заболяването?')">Премахни</button>
+                </form>
+            </li>
+        </ul>
+        <p th:if="${conditions.isEmpty()}" class="empty">Няма записани.</p>
+        <form th:action="@{${profileUrl + '/conditions'}}" method="post" class="row wrap">
+            <label class="grow">Заболяване <input name="name" maxlength="120" required></label>
+            <label>От година <input name="sinceYear" type="number" min="1900" max="2100" placeholder="по желание"></label>
+            <button type="submit">Добави заболяване</button>
+        </form>
+        <h3>Кръвна група</h3>
+        <form th:action="@{${profileUrl + '/blood-type'}}" method="post" class="row wrap">
+            <label>Кръвна група
+                <select name="bloodType">
+                    <option value="">неизвестна</option>
+                    <option th:each="b : ${bloodTypes}" th:value="${b}" th:text="${b}" th:selected="${b == patient.bloodType}"></option>
+                </select>
+            </label>
+            <button type="submit">Запиши</button>
+        </form>
+    </div>
+</div>
+
+<form th:fragment="measurement-form(action)" th:action="@{${action}}" method="post" class="grid-form">
+    <label>Тегло (кг) <input name="weightKg" inputmode="decimal"></label>
+    <label>Ръст (см) <input name="heightCm" inputmode="numeric"></label>
+    <label>Температура (°C) <input name="temperatureC" inputmode="decimal"></label>
+    <label>Пулс <input name="pulse" inputmode="numeric"></label>
+    <label>Систолично налягане <input name="systolic" inputmode="numeric"></label>
+    <label>Диастолично налягане <input name="diastolic" inputmode="numeric"></label>
+    <button type="submit">Запиши измерванията</button>
+</form>
+
+</body>
+</html>

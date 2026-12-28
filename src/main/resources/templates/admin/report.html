@@ -10,6 +10,7 @@
                 <option value="visits" th:selected="${kind == 'visits'}">Визити по лекари</option>
                 <option value="diagnoses" th:selected="${kind == 'diagnoses'}">Най-чести диагнози</option>
                 <option value="revenue" th:selected="${kind == 'revenue'}">Приходи по дни</option>
+                <option value="workload" th:selected="${kind == 'workload'}">Натовареност на лекарите</option>
             </select>
         </label>
         <label>От <input type="date" name="from" th:value="${from}"></label>

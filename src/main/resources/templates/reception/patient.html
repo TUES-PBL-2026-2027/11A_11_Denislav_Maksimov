@@ -4,7 +4,7 @@
 <body>
 <section>
     <h1 th:text="${patient.fullName()}"></h1>
-    <p class="muted">ЕГН <span th:text="${maskedEgn}"></span> · <span th:text="${patient.phone}"></span></p>
+    <p class="muted">ЕГН <span th:text="${maskedEgn}"></span> · <span th:text="${patient.phone}"></span> · <span th:text="${patient.insuranceStatus.label()}"></span></p>
 
     <div class="card">
         <h2>Часове</h2>
@@ -21,7 +21,12 @@
                         <input type="hidden" name="patientId" th:value="${patient.id}">
                         <button type="submit" class="link">Потвърди</button>
                     </form>
-                    <form th:if="${a.status.isActive()}" th:action="@{/reception/appointments/{id}/no-show(id=${a.id})}" method="post" class="inline">
+                    <a th:if="${a.status.isActive() and a.startsAt.isAfter(now)}" th:href="@{/reception/appointments/{id}/reschedule(id=${a.id})}">Пренасрочи</a>
+                    <form th:if="${a.status.isActive() and a.startsAt.isAfter(now)}" th:action="@{/reception/appointments/{id}/cancel(id=${a.id})}" method="post" class="inline">
+                        <input type="hidden" name="patientId" th:value="${patient.id}">
+                        <button type="submit" class="link danger" onclick="return confirm('Да се отмени ли часът?')">Отмени</button>
+                    </form>
+                    <form th:if="${a.status.isActive() and !a.startsAt.isAfter(now)}" th:action="@{/reception/appointments/{id}/no-show(id=${a.id})}" method="post" class="inline">
                         <input type="hidden" name="patientId" th:value="${patient.id}">
                         <button type="submit" class="link danger">Неявяване</button>
                     </form>
@@ -34,49 +39,54 @@
 
     <div class="card">
         <h2>Запис на час</h2>
-        <form th:action="@{/reception/patients/{id}(id=${patient.id})}" method="get" class="row wrap">
-            <label>Лекар
-                <select name="doctorId" required>
-                    <option value="">Изберете</option>
-                    <option th:each="d : ${doctors}" th:value="${d.id}" th:text="${d.fullName()}"
-                            th:selected="${chosenDoctor != null and chosenDoctor.id == d.id}"></option>
-                </select>
-            </label>
-            <label>Услуга
-                <select name="serviceId" required>
-                    <option value="">Изберете</option>
-                    <option th:each="s : ${services}" th:value="${s.id}" th:text="${s.name()}"
-                            th:selected="${chosenService != null and chosenService.id == s.id}"></option>
-                </select>
-            </label>
-            <label>Дата <input type="date" name="date" required th:value="${chosenDate}"></label>
-            <button type="submit">Покажи часовете</button>
-        </form>
-        <div th:if="${slots != null}">
-            <p th:if="${slots.isEmpty()}" class="empty">Няма свободни часове за този ден.</p>
-            <div th:if="${!slots.isEmpty()}" class="slots">
-                <form th:each="slot : ${slots}" th:action="@{/reception/patients/{id}/appointments(id=${patient.id})}" method="post" class="inline">
-                    <input type="hidden" name="doctorId" th:value="${chosenDoctor.id}">
-                    <input type="hidden" name="serviceId" th:value="${chosenService.id}">
-                    <input type="hidden" name="startsAt" th:value="${slot}">
-                    <button type="submit" class="slot" th:text="${#temporals.format(slot, 'HH:mm')}"></button>
-                </form>
-            </div>
-        </div>
+        <div th:replace="~{fragments :: booking('/reception/patients/' + ${patient.id}, '/reception/patients/' + ${patient.id} + '/appointments', '/reception/patients/' + ${patient.id} + '/waitlist')}"></div>
     </div>
 
     <div class="card">
         <h2>Списък за чакане</h2>
         <p class="muted">Ако няма свободен час, пациентът се записва и се уведомява, когато се освободи час в избрания ден.</p>
+        <div th:replace="~{fragments :: waiting-list}"></div>
         <form th:action="@{/reception/patients/{id}/waitlist(id=${patient.id})}" method="post" class="row wrap">
             <label>Лекар
                 <select name="doctorId" required>
                     <option th:each="d : ${doctors}" th:value="${d.id}" th:text="${d.fullName()}"></option>
                 </select>
             </label>
-            <label>Желана дата <input type="date" name="date" required></label>
+            <label>Желана дата <input type="date" name="date" required th:min="${today}"></label>
             <button type="submit">Запиши в списъка</button>
         </form>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h2>Осигуряване и личен лекар</h2>
+            <form th:action="@{/reception/patients/{id}/insurance(id=${patient.id})}" method="post" class="stack">
+                <label>Здравноосигуряване
+                    <select name="insuranceStatus">
+                        <option th:each="s : ${insuranceStatuses}" th:value="${s.name()}" th:text="${s.label()}"
+                                th:selected="${s == patient.insuranceStatus}"></option>
+                    </select>
+                </label>
+                <label>Личен лекар
+                    <select name="personalDoctorId">
+                        <option value="">няма</option>
+                        <option th:each="d : ${doctors}" th:value="${d.id}" th:text="${d.fullName()}"
+                                th:selected="${patient.personalDoctor != null and patient.personalDoctor.id == d.id}"></option>
+                    </select>
+                </label>
+                <button type="submit">Запиши</button>
+            </form>
+        </div>
+        <div class="card">
+            <h2>Данни за контакт</h2>
+            <form th:action="@{/reception/patients/{id}/contact(id=${patient.id})}" method="post" class="stack">
+                <label>Телефон <input name="phone" required maxlength="20" th:value="${patient.phone}"></label>
+                <label>Имейл <input name="email" type="email" maxlength="120" th:value="${patient.email}"></label>
+                <label>Адрес <input name="address" maxlength="200" th:value="${patient.address}"></label>
+                <label>Контакт при спешност <input name="emergencyContact" maxlength="120" th:value="${patient.emergencyContact}"></label>
+                <button type="submit">Запиши</button>
+            </form>
+        </div>
     </div>
 </section>
 </body>

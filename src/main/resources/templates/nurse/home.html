@@ -6,20 +6,8 @@
     <h1>Сестра</h1>
     <div class="card">
         <h2>Търсене на пациент</h2>
-        <form th:action="@{/nurse}" method="get" class="row">
-            <label class="grow">Име или телефон <input name="q" required minlength="2" th:value="${q}"></label>
-            <button type="submit" class="primary">Търси</button>
-        </form>
-        <table th:if="${results != null and !results.isEmpty()}">
-            <thead><tr><th>Пациент</th><th>Телефон</th><th></th></tr></thead>
-            <tbody>
-            <tr th:each="p : ${results}">
-                <td th:text="${p.fullName()}"></td>
-                <td th:text="${p.phone}"></td>
-                <td><a th:href="@{/nurse/patients/{id}(id=${p.id})}">Измервания</a></td>
-            </tr>
-            </tbody>
-        </table>
+        <form th:replace="~{fragments :: patient-search('/nurse/search')}"></form>
+        <div th:replace="~{fragments :: patient-results('/nurse/patients/', 'Отвори')}"></div>
     </div>
     <div class="card">
         <h2>Лабораторна работа</h2>

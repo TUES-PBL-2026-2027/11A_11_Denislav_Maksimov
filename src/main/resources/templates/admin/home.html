@@ -46,8 +46,41 @@
     </div>
 
     <div class="card">
+        <h2>Забравена парола</h2>
+        <p class="muted">За служител или пациент. Акаунтът се отключва, а отворените му сесии се прекратяват.</p>
+        <form th:action="@{/admin/password}" method="post" class="row wrap">
+            <label>Потребителско име <input name="username" required maxlength="32" autocomplete="off"></label>
+            <label>Нова парола (поне 8 символа)
+                <input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password">
+            </label>
+            <button type="submit">Запиши новата парола</button>
+        </form>
+    </div>
+
+    <div class="card">
         <h2>Работно време и отсъствия</h2>
         <p class="muted">Работното време се задава за всеки ден поотделно. Отсъствията блокират часовете в избрания период.</p>
+        <div class="subcard" th:each="s : ${staff}" th:if="${s.role.name() == 'DOCTOR'}">
+            <strong th:text="${s.fullName()}"></strong>
+            <ul class="list">
+                <li th:each="h : ${hours[s.id]}">
+                    <span th:text="${days[h.dayOfWeek] + ' ' + #temporals.format(h.startTime, 'HH:mm') + '–' + #temporals.format(h.endTime, 'HH:mm')}"></span>
+                    <form th:action="@{/admin/staff/{id}/hours/{day}/remove(id=${s.id},day=${h.dayOfWeek.name()})}" method="post" class="inline">
+                        <button type="submit" class="link">Направи почивен</button>
+                    </form>
+                </li>
+            </ul>
+            <p th:if="${hours[s.id].isEmpty()}" class="empty">Няма зададено работно време, затова не може да се записват часове.</p>
+            <ul class="list">
+                <li th:each="x : ${absences[s.id]}">
+                    <span th:text="${'Отсъствие: ' + #temporals.format(x.startsAt, 'dd.MM.yyyy HH:mm') + ' – ' + #temporals.format(x.endsAt, 'dd.MM.yyyy HH:mm') + (x.reason != null ? ' (' + x.reason + ')' : '')}"></span>
+                    <form th:action="@{/admin/staff/{id}/unavailability/{absence}/remove(id=${s.id},absence=${x.id})}" method="post" class="inline">
+                        <button type="submit" class="link danger">Премахни</button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+        <h3>Промяна</h3>
         <form method="post" class="row wrap" th:each="s : ${staff}" th:if="${s.role.name() == 'DOCTOR'}"
               th:action="@{/admin/staff/{id}/hours(id=${s.id})}">
             <strong class="grow" th:text="${s.fullName()}"></strong>
@@ -108,7 +141,10 @@
     <div class="card">
         <h2>Пакети</h2>
         <ul class="list">
-            <li th:each="p : ${packages}" th:text="${p.code + ' · ' + p.name()}"></li>
+            <li th:each="p : ${packages}">
+                <strong th:text="${p.code + ' · ' + p.name()}"></strong>
+                <span class="muted"><th:block th:each="part, row : ${p.singleServices()}" th:text="${(row.first ? '' : ' + ') + part.name()}"></th:block></span>
+            </li>
         </ul>
         <p th:if="${packages.isEmpty()}" class="empty">Няма пакети.</p>
     </div>

@@ -4,34 +4,66 @@
 <body>
 <section>
     <h1 th:text="${patient.fullName()}"></h1>
-    <p class="muted">ЕГН <span th:text="${maskedEgn}"></span> · <span th:text="${patient.phone}"></span></p>
+    <p class="muted">ЕГН <span th:text="${maskedEgn}"></span> · <span th:text="${patient.phone}"></span> ·
+        <span th:text="${patient.insuranceStatus.label()}"></span>
+        <span th:if="${patient.personalDoctor != null}" th:text="${'· личен лекар д-р ' + patient.personalDoctor.fullName()}"></span></p>
+    <div th:replace="~{fragments :: medical-profile}"></div>
+    <div class="card">
+        <h2>Визити</h2>
+        <ul class="list">
+            <li th:each="v : ${visits}">
+                <a th:if="${v.appointment.doctor.id == doctor.id}" th:href="@{/doctor/visits/{id}(id=${v.id})}"
+                   th:text="${#temporals.format(v.appointment.startsAt, 'dd.MM.yyyy')}"></a>
+                <span th:unless="${v.appointment.doctor.id == doctor.id}"
+                      th:text="${#temporals.format(v.appointment.startsAt, 'dd.MM.yyyy')}"></span>
+                · <span th:text="${'д-р ' + v.appointment.doctor.fullName()}"></span>
+                · <span th:text="${v.appointment.service.name()}"></span>
+                · <span th:text="${v.diagnosis != null ? v.diagnosis.code + ' ' + v.diagnosis.name : '—'}"></span>
+            </li>
+        </ul>
+        <p th:if="${visits.isEmpty()}" class="empty">Няма визити.</p>
+    </div>
     <div class="grid-2">
         <div class="card">
-            <h2>Алергии</h2>
-            <ul class="list">
-                <li th:each="a : ${allergies}" th:text="${a.substance + ' (' + a.severity + ')'}"></li>
-            </ul>
-            <p th:if="${allergies.isEmpty()}" class="empty">Няма записани алергии.</p>
-            <h2>Хронични състояния</h2>
-            <ul class="list">
-                <li th:each="c : ${conditions}" th:text="${c.name}"></li>
-            </ul>
-            <p th:if="${conditions.isEmpty()}" class="empty">Няма записани.</p>
+            <h2>Рецепти</h2>
+            <div th:each="p : ${prescriptions}" class="subcard">
+                <strong th:text="${p.number + ' · ' + #temporals.format(p.issuedOn, 'dd.MM.yyyy')}"></strong>
+                <a th:if="${p.visit.appointment.doctor.id == doctor.id}" th:href="@{/doctor/prescriptions/{id}/pdf(id=${p.id})}"
+                   target="_blank" rel="noopener">PDF</a>
+                <ul class="list">
+                    <li th:each="item : ${p.items}" th:text="${item.medicine.name + ' · ' + item.dose + ' · ' + item.timesPerDay + ' на ден · ' + item.durationDays + ' дни'}"></li>
+                </ul>
+            </div>
+            <p th:if="${prescriptions.isEmpty()}" class="empty">Няма рецепти.</p>
         </div>
         <div class="card">
-            <h2>Визити</h2>
+            <h2>Документи</h2>
             <ul class="list">
-                <li th:each="v : ${visits}">
-                    <a th:if="${v.appointment.doctor.id == doctor.id}" th:href="@{/doctor/visits/{id}(id=${v.id})}"
-                       th:text="${#temporals.format(v.appointment.startsAt, 'dd.MM.yyyy')}"></a>
-                    <span th:unless="${v.appointment.doctor.id == doctor.id}"
-                          th:text="${#temporals.format(v.appointment.startsAt, 'dd.MM.yyyy')}"></span>
-                    · <span th:text="${v.appointment.service.name()}"></span>
-                    · <span th:text="${v.diagnosis != null ? v.diagnosis.code : '—'}"></span>
+                <li th:each="d : ${documents}">
+                    <span th:text="${d.type().label() + ' ' + d.number + ' · ' + #temporals.format(d.issuedAt, 'dd.MM.yyyy')}"></span>
+                    <a th:if="${d.visit.appointment.doctor.id == doctor.id}" th:href="@{/doctor/documents/{id}/pdf(id=${d.id})}"
+                       target="_blank" rel="noopener">PDF</a>
                 </li>
             </ul>
-            <p th:if="${visits.isEmpty()}" class="empty">Няма визити.</p>
+            <p th:if="${documents.isEmpty()}" class="empty">Няма документи.</p>
         </div>
+    </div>
+    <div class="card">
+        <h2>Измервания</h2>
+        <table th:if="${!measurements.isEmpty()}">
+            <thead><tr><th>Кога</th><th>Тегло</th><th>Ръст</th><th>Температура</th><th>Пулс</th><th>Налягане</th></tr></thead>
+            <tbody>
+            <tr th:each="m : ${measurements}">
+                <td th:text="${#temporals.format(m.measuredAt, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="${m.weightKg}"></td>
+                <td th:text="${m.heightCm}"></td>
+                <td th:text="${m.temperatureC}"></td>
+                <td th:text="${m.pulse}"></td>
+                <td th:text="${m.systolic != null ? m.systolic + '/' + m.diastolic : ''}"></td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${measurements.isEmpty()}" class="empty">Няма измервания.</p>
     </div>
     <div class="card">
         <h2>Лабораторни резултати</h2>
@@ -41,7 +73,7 @@
             <tr th:each="e : ${labResults}">
                 <td th:text="${e.order().testType.name}"></td>
                 <td th:text="${e.order().status.label()}"></td>
-                <td th:text="${e.result().isPresent() ? e.result().get().value : '—'}"></td>
+                <td th:text="${e.result().isPresent() ? e.result().get().value + ' ' + e.order().testType.unit + (e.result().get().outOfRange ? ' (извън нормата)' : '') : '—'}"></td>
             </tr>
             </tbody>
         </table>

@@ -6,39 +6,24 @@
     <h1>Рецепция</h1>
     <div class="card">
         <h2>Търсене на пациент</h2>
-        <form th:action="@{/reception}" method="get" class="row">
-            <label class="grow">Име или телефон
-                <input name="q" required minlength="2" th:value="${q}">
-            </label>
-            <button type="submit" class="primary">Търси</button>
-        </form>
-        <table th:if="${results != null and !results.isEmpty()}">
-            <thead><tr><th>Пациент</th><th>Телефон</th><th></th></tr></thead>
-            <tbody>
-            <tr th:each="p : ${results}">
-                <td th:text="${p.fullName()}"></td>
-                <td th:text="${p.phone}"></td>
-                <td><a th:href="@{/reception/patients/{id}(id=${p.id})}">Отвори</a></td>
-            </tr>
-            </tbody>
-        </table>
-        <p th:if="${results != null and results.isEmpty()}" class="empty">Няма пациенти с това търсене.</p>
+        <form th:replace="~{fragments :: patient-search('/reception/search')}"></form>
+        <div th:replace="~{fragments :: patient-results('/reception/patients/', 'Отвори')}"></div>
     </div>
 
     <div class="card">
         <h2>Нов пациент</h2>
         <form th:action="@{/reception/patients}" method="post" class="grid-form">
-            <label>ЕГН <input name="egn" inputmode="numeric" maxlength="10" required></label>
-            <label>Телефон <input name="phone" required></label>
-            <label>Име <input name="firstName" required></label>
-            <label>Фамилия <input name="lastName" required></label>
+            <label>ЕГН <input name="egn" inputmode="numeric" maxlength="10" required autocomplete="off" th:value="${typed?.egn()}"></label>
+            <label>Телефон <input name="phone" maxlength="20" required th:value="${typed?.phone()}"></label>
+            <label>Име <input name="firstName" maxlength="60" required th:value="${typed?.firstName()}"></label>
+            <label>Фамилия <input name="lastName" maxlength="60" required th:value="${typed?.lastName()}"></label>
             <label>Здравноосигуряване
                 <select name="insuranceStatus">
                     <option th:each="s : ${insuranceStatuses}" th:value="${s.name()}"
-                            th:text="${s.name() == 'INSURED' ? 'осигурен' : (s.name() == 'UNINSURED' ? 'неосигурен' : 'освободен от плащане')}"></option>
+                            th:text="${s.label()}" th:selected="${typed?.insuranceStatus() == s.name()}"></option>
                 </select>
             </label>
-            <label>Потребителско име <input name="username" autocomplete="off" required></label>
+            <label>Потребителско име <input name="username" autocomplete="off" required th:value="${typed?.username()}"></label>
             <label>Парола (поне 8 символа) <input type="password" name="password" autocomplete="new-password" required></label>
             <button type="submit" class="primary">Регистрирай</button>
         </form>

@@ -26,9 +26,13 @@ public class PublicPageController {
 
     @GetMapping("/login")
     public String login(@RequestParam(required = false) String error, @RequestParam(required = false) String logout,
+                        @RequestParam(required = false) String expired,
                         Model model) {
         if (error != null) {
             model.addAttribute("error", "Грешно потребителско име или парола, или акаунтът е заключен за 15 минути.");
+        }
+        if (expired != null) {
+            model.addAttribute("error", "Сесията е прекратена. Влезте отново или се обърнете към администратора.");
         }
         if (logout != null) {
             model.addAttribute("message", "Излязохте от системата.");

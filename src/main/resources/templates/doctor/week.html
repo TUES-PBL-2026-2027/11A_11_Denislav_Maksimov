@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Седмичен график · Клиника</title></head>
+<body>
+<section>
+    <h1>Седмица <span th:text="${#temporals.format(monday, 'dd.MM') + ' – ' + #temporals.format(sunday, 'dd.MM.yyyy')}"></span></h1>
+    <p class="muted" th:text="'Д-р ' + ${doctor.fullName()}"></p>
+    <nav class="pager" aria-label="Седмици">
+        <a class="button" th:href="@{/doctor/week(date=${monday.minusWeeks(1)})}">← Предишна</a>
+        <a class="button" th:href="@{/doctor/week}">Тази седмица</a>
+        <a class="button" th:href="@{/doctor/week(date=${monday.plusWeeks(1)})}">Следваща →</a>
+    </nav>
+    <div class="week">
+        <div class="day" th:each="d : ${days}" th:classappend="${d == today} ? 'today'"
+             th:with="names=${ {'Понеделник','Вторник','Сряда','Четвъртък','Петък','Събота','Неделя'} }, h=${hours[d.dayOfWeek]}, list=${byDay.get(d)}">
+            <h2><a th:href="@{/doctor(date=${d})}" th:text="${names[d.dayOfWeek.value - 1] + ' ' + #temporals.format(d, 'dd.MM')}"></a></h2>
+            <p class="muted" th:text="${h != null ? 'Прием ' + #temporals.format(h.startTime, 'HH:mm') + '–' + #temporals.format(h.endTime, 'HH:mm') : 'Почивен ден'}"></p>
+            <th:block th:each="x : ${absences}">
+                <p class="absence" th:if="${x.overlaps(d.atStartOfDay(), d.plusDays(1).atStartOfDay())}"
+                   th:text="${'Отсъствие' + (x.reason != null ? ': ' + x.reason : '')}"></p>
+            </th:block>
+            <ul class="day-list" th:if="${list != null}">
+                <li th:each="a : ${list}" th:classappend="${a.status.isActive()} ? '' : 'done'">
+                    <strong th:text="${#temporals.format(a.startsAt, 'HH:mm')}"></strong>
+                    <a th:href="@{/doctor/patients/{id}(id=${a.patient.id})}" th:text="${a.patient.fullName()}"></a>
+                    <small th:text="${a.service.name() + ' · ' + a.status.label()}"></small>
+                </li>
+            </ul>
+            <p class="empty" th:if="${list == null}">Няма часове.</p>
+        </div>
+    </div>
+</section>
+</body>
+</html>

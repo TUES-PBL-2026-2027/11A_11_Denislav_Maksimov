@@ -28,9 +28,10 @@
                 <td th:text="${a.doctor.fullName()}"></td>
                 <td th:text="${a.service.name()}"></td>
                 <td th:text="${a.status.label()}"></td>
-                <td>
-                    <form th:if="${a.status.isActive()}" th:action="@{/patient/appointments/{id}/cancel(id=${a.id})}" method="post" class="inline">
-                        <button class="link danger" type="submit">Отмени</button>
+                <td class="actions">
+                    <a th:if="${a.status.isActive() and a.startsAt.isAfter(now)}" th:href="@{/patient/appointments/{id}/reschedule(id=${a.id})}">Пренасрочи</a>
+                    <form th:if="${a.status.isActive() and a.startsAt.isAfter(now)}" th:action="@{/patient/appointments/{id}/cancel(id=${a.id})}" method="post" class="inline">
+                        <button class="link danger" type="submit" onclick="return confirm('Да се отмени ли часът?')">Отмени</button>
                     </form>
                 </td>
             </tr>
@@ -41,38 +42,32 @@
 
     <div class="card">
         <h2>Запиши час</h2>
-        <form th:action="@{/patient}" method="get" class="row wrap">
-            <label>Лекар
-                <select name="doctorId" required>
-                    <option value="">Изберете</option>
-                    <option th:each="d : ${doctors}" th:value="${d.id}" th:text="${d.fullName() + (d.specialty != null ? ' · ' + d.specialty : '')}"
-                            th:selected="${chosenDoctor != null and chosenDoctor.id == d.id}"></option>
-                </select>
-            </label>
-            <label>Услуга
-                <select name="serviceId" required>
-                    <option value="">Изберете</option>
-                    <option th:each="s : ${services}" th:value="${s.id}" th:text="${s.name()}"
-                            th:selected="${chosenService != null and chosenService.id == s.id}"></option>
-                </select>
-            </label>
-            <label>Дата
-                <input type="date" name="date" required th:value="${chosenDate}">
-            </label>
-            <button type="submit" class="primary">Покажи свободните часове</button>
-        </form>
+        <div th:replace="~{fragments :: booking('/patient', '/patient/book', '/patient/waitlist')}"></div>
+        <th:block th:if="${!waiting.isEmpty()}">
+            <h3>Списък за чакане</h3>
+            <div th:replace="~{fragments :: waiting-list}"></div>
+        </th:block>
+    </div>
 
-        <div th:if="${slots != null}">
-            <p th:if="${slots.isEmpty()}" class="empty">Няма свободни часове за този ден. Опитайте друг ден.</p>
-            <div th:if="${!slots.isEmpty()}" class="slots" role="list" aria-label="Свободни часове">
-                <form th:each="slot : ${slots}" th:action="@{/patient/book}" method="post" class="inline">
-                    <input type="hidden" name="doctorId" th:value="${chosenDoctor.id}">
-                    <input type="hidden" name="serviceId" th:value="${chosenService.id}">
-                    <input type="hidden" name="startsAt" th:value="${slot}">
-                    <button type="submit" class="slot" th:text="${#temporals.format(slot, 'HH:mm')}"></button>
-                </form>
+    <div class="card">
+        <h2>Прегледи и рецепти</h2>
+        <div th:each="v : ${visits}" class="subcard">
+            <strong th:text="${#temporals.format(v.appointment.startsAt, 'dd.MM.yyyy') + ' · д-р ' + v.appointment.doctor.fullName() + ' · ' + v.appointment.service.name()}"></strong>
+            <p th:unless="${v.locked}" class="muted">Прегледът още не е приключен.</p>
+            <dl th:if="${v.locked}">
+                <dt>Диагноза</dt><dd th:text="${v.diagnosis != null ? v.diagnosis.code + ' ' + v.diagnosis.name : '—'}"></dd>
+                <dt th:if="${v.treatment != null}">Лечение</dt><dd th:if="${v.treatment != null}" th:text="${v.treatment}"></dd>
+                <dt th:if="${v.recommendations != null}">Препоръки</dt><dd th:if="${v.recommendations != null}" th:text="${v.recommendations}"></dd>
+            </dl>
+            <div th:each="p : ${prescriptions[v.id]}">
+                Рецепта <span th:text="${p.number}"></span>
+                · <a th:href="@{/patient/prescriptions/{id}/pdf(id=${p.id})}" target="_blank" rel="noopener">PDF</a>
+                <ul class="list">
+                    <li th:each="item : ${p.items}" th:text="${item.medicine.name + ' · ' + item.dose + ' · ' + item.timesPerDay + ' на ден · ' + item.durationDays + ' дни'}"></li>
+                </ul>
             </div>
         </div>
+        <p th:if="${visits.isEmpty()}" class="empty">Още нямате прегледи.</p>
     </div>
 
     <div class="card">
@@ -118,6 +113,12 @@
 
     <div class="card">
         <h2>Лични данни</h2>
+        <p class="muted">
+            <span th:text="${'Осигуряване: ' + patient.insuranceStatus.label()}"></span> ·
+            <span th:text="${'личен лекар: ' + (patient.personalDoctor != null ? 'д-р ' + patient.personalDoctor.fullName() : 'няма')}"></span> ·
+            <span th:text="${'кръвна група: ' + (patient.bloodType ?: 'неизвестна')}"></span>.
+            Те се променят от регистратурата и от медицинската сестра.
+        </p>
         <form th:action="@{/patient/profile}" method="post" class="stack">
             <label>Телефон <input name="phone" required maxlength="20" th:value="${patient.phone}"></label>
             <label>Имейл <input name="email" type="email" maxlength="120" th:value="${patient.email}"></label>

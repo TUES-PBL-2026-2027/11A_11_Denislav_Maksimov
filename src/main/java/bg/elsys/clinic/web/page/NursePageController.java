@@ -1,6 +1,7 @@
 package bg.elsys.clinic.web.page;
 
 import bg.elsys.clinic.domain.Patient;
+import bg.elsys.clinic.domain.Severity;
 import bg.elsys.clinic.service.LabService;
 import bg.elsys.clinic.service.MedicalRecordService;
 import bg.elsys.clinic.service.PatientService;
@@ -21,11 +22,16 @@ public class NursePageController {
     private final PatientService patients;
     private final MedicalRecordService records;
     private final LabService labs;
+    private final PatientSearch search;
+    private final MedicalProfileForms profile;
 
-    public NursePageController(PatientService patients, MedicalRecordService records, LabService labs) {
+    NursePageController(PatientService patients, MedicalRecordService records, LabService labs,
+                        PatientSearch search, MedicalProfileForms profile) {
         this.patients = patients;
         this.records = records;
         this.labs = labs;
+        this.search = search;
+        this.profile = profile;
     }
 
     @GetMapping({"", "/"})
@@ -43,9 +49,47 @@ public class NursePageController {
         Patient patient = patients.openFile(id);
         model.addAttribute("patient", patient);
         model.addAttribute("maskedEgn", patients.maskedEgn(patient));
-        model.addAttribute("allergies", patients.allergiesOf(patient));
+        profile.fill(model, patient, "/nurse/patients/" + id);
         model.addAttribute("measurements", records.measurementsOf(patient));
         return "nurse/patient";
+    }
+
+    @PostMapping("/search")
+    public String search(@RequestParam String q, RedirectAttributes redirect) {
+        return search.search(q, "/nurse", "/nurse/patients/", redirect);
+    }
+
+    @PostMapping("/patients/{id}/allergies")
+    public String addAllergy(@PathVariable Long id, @RequestParam String substance, @RequestParam Severity severity,
+                             RedirectAttributes redirect) {
+        profile.addAllergy(id, substance, severity, redirect);
+        return "redirect:/nurse/patients/" + id;
+    }
+
+    @PostMapping("/patients/{id}/conditions")
+    public String addCondition(@PathVariable Long id, @RequestParam String name,
+                               @RequestParam(required = false) String sinceYear, RedirectAttributes redirect) {
+        profile.addCondition(id, name, sinceYear, redirect);
+        return "redirect:/nurse/patients/" + id;
+    }
+
+    @PostMapping("/patients/{id}/allergies/{allergyId}/remove")
+    public String removeAllergy(@PathVariable Long id, @PathVariable Long allergyId, RedirectAttributes redirect) {
+        profile.removeAllergy(id, allergyId, redirect);
+        return "redirect:/nurse/patients/" + id;
+    }
+
+    @PostMapping("/patients/{id}/conditions/{conditionId}/remove")
+    public String removeCondition(@PathVariable Long id, @PathVariable Long conditionId, RedirectAttributes redirect) {
+        profile.removeCondition(id, conditionId, redirect);
+        return "redirect:/nurse/patients/" + id;
+    }
+
+    @PostMapping("/patients/{id}/blood-type")
+    public String bloodType(@PathVariable Long id, @RequestParam(required = false) String bloodType,
+                            RedirectAttributes redirect) {
+        profile.updateBloodType(id, bloodType, redirect);
+        return "redirect:/nurse/patients/" + id;
     }
 
     @PostMapping("/patients/{id}/measurements")
@@ -55,9 +99,8 @@ public class NursePageController {
                           @RequestParam(required = false) String pulse,
                           @RequestParam(required = false) String systolic,
                           @RequestParam(required = false) String diastolic, RedirectAttributes redirect) {
-        records.addMeasurement(id, null, new MedicalRecordService.MeasurementValues(
-                Inputs.optionalDecimal(weightKg), Inputs.optionalInt(heightCm), Inputs.optionalDecimal(temperatureC),
-                Inputs.optionalInt(pulse), Inputs.optionalInt(systolic), Inputs.optionalInt(diastolic)));
+        records.addMeasurement(id, null,
+                Inputs.measurement(weightKg, heightCm, temperatureC, pulse, systolic, diastolic));
         redirect.addFlashAttribute("message", "Измерванията са записани.");
         return "redirect:/nurse/patients/" + id;
     }

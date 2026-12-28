@@ -1,6 +1,7 @@
 package bg.elsys.clinic.web.page;
 
 import bg.elsys.clinic.domain.Money;
+import bg.elsys.clinic.service.MedicalRecordService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -96,6 +97,12 @@ final class Inputs {
                     + " € и с най-много два знака след запетаята");
         }
         return Money.ofEuros(price.toPlainString());
+    }
+
+    static MedicalRecordService.MeasurementValues measurement(String weightKg, String heightCm, String temperatureC,
+                                                              String pulse, String systolic, String diastolic) {
+        return new MedicalRecordService.MeasurementValues(optionalDecimal(weightKg), optionalInt(heightCm),
+                optionalDecimal(temperatureC), optionalInt(pulse), optionalInt(systolic), optionalInt(diastolic));
     }
 
     static LocalDate optionalDate(String value) {

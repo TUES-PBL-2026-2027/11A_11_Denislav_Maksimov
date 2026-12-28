@@ -1,28 +1,36 @@
 <!DOCTYPE html>
 <html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
-<head><title>Днешни часове · Клиника</title></head>
+<head><title>Часове · Клиника</title></head>
 <body>
 <section>
-    <h1>Часове за <span th:text="${#temporals.format(today, 'dd.MM.yyyy')}"></span></h1>
+    <h1>Часове за <span th:text="${(isToday ? 'днес, ' : '') + #temporals.format(day, 'dd.MM.yyyy')}"></span></h1>
     <p class="muted" th:text="'Д-р ' + ${doctor.fullName()}"></p>
+    <nav class="pager" aria-label="Дни">
+        <a class="button" th:href="@{/doctor(date=${day.minusDays(1)})}">← Предишен ден</a>
+        <a class="button" th:unless="${isToday}" th:href="@{/doctor}">Днес</a>
+        <a class="button" th:href="@{/doctor(date=${day.plusDays(1)})}">Следващ ден →</a>
+        <a class="button" th:href="@{/doctor/week(date=${day})}">Цялата седмица</a>
+    </nav>
     <div class="card">
         <table th:if="${!appointments.isEmpty()}">
             <thead><tr><th>Час</th><th>Пациент</th><th>Услуга</th><th>Статус</th><th></th></tr></thead>
             <tbody>
-            <tr th:each="a : ${appointments}">
+            <tr th:each="a : ${appointments}" th:with="visitId=${visitIds[a.id]}">
                 <td th:text="${#temporals.format(a.startsAt, 'HH:mm')}"></td>
                 <td><a th:href="@{/doctor/patients/{id}(id=${a.patient.id})}" th:text="${a.patient.fullName()}"></a></td>
                 <td th:text="${a.service.name()}"></td>
                 <td th:text="${a.status.label()}"></td>
                 <td>
-                    <form th:if="${a.status.isActive()}" th:action="@{/doctor/appointments/{id}/start(id=${a.id})}" method="post" class="inline">
+                    <form th:if="${visitId == null and a.status.isActive()}" th:action="@{/doctor/appointments/{id}/start(id=${a.id})}" method="post" class="inline">
                         <button type="submit" class="primary">Започни преглед</button>
                     </form>
+                    <a th:if="${visitId != null}" class="button" th:href="@{/doctor/visits/{id}(id=${visitId})}"
+                       th:text="${a.status.isActive() ? 'Продължи прегледа' : 'Отвори прегледа'}"></a>
                 </td>
             </tr>
             </tbody>
         </table>
-        <p th:if="${appointments.isEmpty()}" class="empty">Нямате часове за днес.</p>
+        <p th:if="${appointments.isEmpty()}" class="empty">Нямате часове за този ден.</p>
     </div>
 </section>
 </body>

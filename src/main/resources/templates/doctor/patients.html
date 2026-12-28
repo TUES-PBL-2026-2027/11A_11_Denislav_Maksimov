@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Пациенти · Клиника</title></head>
+<body>
+<section class="card">
+    <h1>Търсене на пациент</h1>
+    <form th:replace="~{fragments :: patient-search('/doctor/search')}"></form>
+    <div th:replace="~{fragments :: patient-results('/doctor/patients/', 'Картон')}"></div>
+    <p class="muted">Всяко отваряне на картон се записва и пациентът го вижда.</p>
+</section>
+</body>
+</html>

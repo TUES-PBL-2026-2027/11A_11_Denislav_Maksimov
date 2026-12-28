@@ -1,24 +1,14 @@
 <!DOCTYPE html>
 <html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
-<head><title>Измервания · Клиника</title></head>
+<head><title>Пациент · Клиника</title></head>
 <body>
 <section>
     <h1 th:text="${patient.fullName()}"></h1>
     <p class="muted">ЕГН <span th:text="${maskedEgn}"></span></p>
-    <ul class="list" th:if="${!allergies.isEmpty()}">
-        <li th:each="a : ${allergies}" class="warn-text" th:text="'Алергия: ' + ${a.substance} + ' (' + ${a.severity} + ')'"></li>
-    </ul>
+    <div th:replace="~{fragments :: medical-profile}"></div>
     <div class="card">
         <h2>Ново измерване</h2>
-        <form th:action="@{/nurse/patients/{id}/measurements(id=${patient.id})}" method="post" class="grid-form">
-            <label>Тегло (кг) <input name="weightKg" inputmode="decimal"></label>
-            <label>Ръст (см) <input name="heightCm" inputmode="numeric"></label>
-            <label>Температура (°C) <input name="temperatureC" inputmode="decimal"></label>
-            <label>Пулс <input name="pulse" inputmode="numeric"></label>
-            <label>Систолично налягане <input name="systolic" inputmode="numeric"></label>
-            <label>Диастолично налягане <input name="diastolic" inputmode="numeric"></label>
-            <button type="submit" class="primary">Запиши</button>
-        </form>
+        <form th:replace="~{fragments :: measurement-form('/nurse/patients/' + ${patient.id} + '/measurements')}"></form>
     </div>
     <div class="card">
         <h2>Предишни измервания</h2>

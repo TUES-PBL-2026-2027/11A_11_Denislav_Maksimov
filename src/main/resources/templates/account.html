@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Моят профил · Клиника</title></head>
+<body>
+<section class="card narrow">
+    <h1>Моят профил</h1>
+    <p class="muted">Влезли сте като <strong th:text="${username}"></strong>.</p>
+    <h2>Смяна на парола</h2>
+    <form th:action="@{/account/password}" method="post" class="stack">
+        <label>Текуща парола
+            <input name="currentPassword" type="password" required autocomplete="current-password">
+        </label>
+        <label>Нова парола (поне 8 символа)
+            <input name="newPassword" type="password" required minlength="8" maxlength="72" autocomplete="new-password">
+        </label>
+        <label>Новата парола още веднъж
+            <input name="repeatedPassword" type="password" required minlength="8" maxlength="72" autocomplete="new-password">
+        </label>
+        <button type="submit" class="primary">Смени паролата</button>
+    </form>
+</section>
+</body>
+</html>

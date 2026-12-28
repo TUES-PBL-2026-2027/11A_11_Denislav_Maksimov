@@ -2,22 +2,20 @@ package bg.elsys.clinic.web.page;
 
 import bg.elsys.clinic.domain.AuditLogEntry;
 import bg.elsys.clinic.domain.MedicalDocument;
-import bg.elsys.clinic.domain.MedicalService;
 import bg.elsys.clinic.domain.Patient;
-import bg.elsys.clinic.domain.Staff;
+import bg.elsys.clinic.domain.Prescription;
 import bg.elsys.clinic.domain.UserAccount;
 import bg.elsys.clinic.domain.Visit;
 import bg.elsys.clinic.service.AccountService;
 import bg.elsys.clinic.service.AppointmentService;
 import bg.elsys.clinic.service.AuditService;
-import bg.elsys.clinic.service.CatalogService;
 import bg.elsys.clinic.service.DocumentService;
 import bg.elsys.clinic.service.LabService;
 import bg.elsys.clinic.service.MedicalRecordService;
 import bg.elsys.clinic.service.NotificationService;
 import bg.elsys.clinic.service.PatientService;
-import bg.elsys.clinic.service.ScheduleService;
-import bg.elsys.clinic.service.StaffService;
+import bg.elsys.clinic.service.PrescriptionService;
+import bg.elsys.clinic.service.WaitlistService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -30,11 +28,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
-/** The patient's own pages: appointments, documents, lab results and who has read the card. */
+/** The patient's own pages: appointments, visits, prescriptions, documents, lab results and who has read the card. */
 @Controller
 @RequestMapping("/patient")
 public class PatientPageController {
@@ -42,25 +39,25 @@ public class PatientPageController {
     private final PatientService patients;
     private final AccountService accounts;
     private final AppointmentService appointments;
-    private final StaffService staff;
-    private final CatalogService catalog;
-    private final ScheduleService schedule;
+    private final BookingForm booking;
+    private final WaitlistService waitlist;
+    private final PrescriptionService prescriptions;
     private final MedicalRecordService records;
     private final DocumentService documents;
     private final LabService labs;
     private final NotificationService notifications;
     private final AuditService audit;
 
-    public PatientPageController(PatientService patients, AccountService accounts, AppointmentService appointments,
-                                 StaffService staff, CatalogService catalog, ScheduleService schedule,
+    PatientPageController(PatientService patients, AccountService accounts, AppointmentService appointments,
+                                 BookingForm booking, WaitlistService waitlist, PrescriptionService prescriptions,
                                  MedicalRecordService records, DocumentService documents, LabService labs,
                                  NotificationService notifications, AuditService audit) {
         this.patients = patients;
         this.accounts = accounts;
         this.appointments = appointments;
-        this.staff = staff;
-        this.catalog = catalog;
-        this.schedule = schedule;
+        this.booking = booking;
+        this.waitlist = waitlist;
+        this.prescriptions = prescriptions;
         this.records = records;
         this.documents = documents;
         this.labs = labs;
@@ -77,8 +74,6 @@ public class PatientPageController {
         UserAccount account = patient.getUserAccount();
         model.addAttribute("patient", patient);
         model.addAttribute("appointments", appointments.forPatient(patient));
-        model.addAttribute("doctors", staff.doctors());
-        model.addAttribute("services", catalog.services());
         model.addAttribute("notifications", notifications.inbox(account));
         model.addAttribute("unread", notifications.unreadCount(account));
         List<Visit> visits = records.historyOf(patient);
@@ -86,7 +81,10 @@ public class PatientPageController {
         model.addAttribute("documents", visits.stream()
                 .flatMap(visit -> documents.forVisit(visit).stream()).toList());
         model.addAttribute("labs", labs.resultsOf(patient));
-        addSlots(model, doctorId, serviceId, date);
+        model.addAttribute("prescriptions", prescriptions.forPatient(patient).stream()
+                .collect(Collectors.groupingBy(prescription -> prescription.getVisit().getId())));
+        model.addAttribute("waiting", waitlist.entriesOf(patient));
+        booking.fill(model, doctorId, serviceId, date, patient.getPersonalDoctor());
         return "patient/home";
     }
 
@@ -94,9 +92,32 @@ public class PatientPageController {
     public String book(Authentication auth, @RequestParam String doctorId, @RequestParam String serviceId,
                        @RequestParam String startsAt, RedirectAttributes redirect) {
         Patient patient = me(auth);
-        appointments.book(patient.getId(), Inputs.requiredId(doctorId, "лекар"),
-                Inputs.requiredId(serviceId, "услуга"), Inputs.requiredDateTime(startsAt, "час"));
+        BookingChoice.required(serviceId).book(appointments, patient.getId(), Inputs.requiredId(doctorId, "лекар"),
+                Inputs.requiredDateTime(startsAt, "час"));
         redirect.addFlashAttribute("message", "Часът е записан.");
+        return "redirect:/patient";
+    }
+
+    @PostMapping("/waitlist")
+    public String waitlist(Authentication auth, @RequestParam String doctorId, @RequestParam String date,
+                           RedirectAttributes redirect) {
+        waitlist.join(me(auth), Inputs.requiredId(doctorId, "лекар"), Inputs.requiredDate(date, "дата"));
+        redirect.addFlashAttribute("message", "Записани сте в списъка за чакане. Ще получите съобщение, ако се освободи час.");
+        return "redirect:/patient";
+    }
+
+    @GetMapping("/appointments/{id}/reschedule")
+    public String rescheduleForm(Authentication auth, @PathVariable Long id,
+                                 @RequestParam(required = false) String date, Model model) {
+        return booking.reschedule(model, appointments.getOwn(id, me(auth).getId()), date, "/patient",
+                "/patient/appointments/" + id + "/reschedule");
+    }
+
+    @PostMapping("/appointments/{id}/reschedule")
+    public String reschedule(Authentication auth, @PathVariable Long id, @RequestParam String startsAt,
+                             RedirectAttributes redirect) {
+        appointments.reschedule(id, Inputs.requiredDateTime(startsAt, "час"), me(auth).getId());
+        redirect.addFlashAttribute("message", "Часът е пренасрочен.");
         return "redirect:/patient";
     }
 
@@ -128,6 +149,16 @@ public class PatientPageController {
         return Downloads.pdf(documents.pdf(id), document.getNumber());
     }
 
+    @GetMapping("/prescriptions/{id}/pdf")
+    public ResponseEntity<byte[]> prescriptionPdf(Authentication auth, @PathVariable Long id) {
+        Patient patient = me(auth);
+        Prescription prescription = prescriptions.get(id);
+        if (!prescription.getVisit().getAppointment().getPatient().getId().equals(patient.getId())) {
+            throw new AccessDeniedException("Рецептата не е ваша");
+        }
+        return Downloads.pdf(prescriptions.pdf(id), prescription.getNumber());
+    }
+
     /** Who has read the card. Reads by the patient's own account are left out, to show other people only. */
     @GetMapping("/access-log")
     public String accessLog(Authentication auth, Model model) {
@@ -145,22 +176,6 @@ public class PatientPageController {
     public String markRead(Authentication auth, @PathVariable Long id) {
         notifications.markRead(id, me(auth).getUserAccount());
         return "redirect:/patient";
-    }
-
-    private void addSlots(Model model, String doctorId, String serviceId, String date) {
-        Long doctor = Inputs.optionalId(doctorId);
-        Long service = Inputs.optionalId(serviceId);
-        LocalDate day = Inputs.optionalDate(date);
-        if (doctor == null || service == null || day == null) {
-            return;
-        }
-        Staff chosenDoctor = staff.get(doctor);
-        MedicalService chosenService = catalog.service(service);
-        model.addAttribute("chosenDoctor", chosenDoctor);
-        model.addAttribute("chosenService", chosenService);
-        model.addAttribute("chosenDate", day);
-        List<LocalDateTime> free = schedule.freeSlots(chosenDoctor, chosenService, day);
-        model.addAttribute("slots", free);
     }
 
     private Patient me(Authentication auth) {

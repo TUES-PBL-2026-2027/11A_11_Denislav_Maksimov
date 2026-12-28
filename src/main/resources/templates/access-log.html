@@ -5,12 +5,10 @@
 <section class="card">
     <h1>Достъп до картата</h1>
     <p class="muted">Записите показват кой и кога е отварял картата на пациента.</p>
-    <form th:if="${patient == null}" th:action="@{/admin/access-log}" method="get" class="row">
-        <label class="grow">Номер на пациент
-            <input name="patientId" inputmode="numeric" required>
-        </label>
-        <button type="submit" class="primary">Покажи</button>
-    </form>
+    <th:block th:if="${search}">
+        <form th:replace="~{fragments :: patient-search('/admin/access-log/search')}"></form>
+        <div th:replace="~{fragments :: patient-results('/admin/access-log?patientId=', 'Покажи')}"></div>
+    </th:block>
     <p th:if="${patient != null}"><strong th:text="${patient.fullName()}"></strong></p>
     <table th:if="${patient != null and !entries.isEmpty()}">
         <thead><tr><th>Кога</th><th>Потребител</th><th>Действие</th><th>Раздел</th></tr></thead>
@@ -26,6 +24,7 @@
                 <span th:case="'READ'">преглед</span>
                 <span th:case="'CREATE'">добавяне</span>
                 <span th:case="'UPDATE'">промяна</span>
+                <span th:case="'DELETE'">премахване</span>
                 <span th:case="*" th:text="${e.action}"></span>
             </td>
             <td th:text="${sections[e.entity] ?: e.entity}"></td>

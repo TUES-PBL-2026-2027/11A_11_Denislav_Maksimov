@@ -1,14 +1,21 @@
 package bg.elsys.clinic.web.page;
 
+import bg.elsys.clinic.domain.Appointment;
+import bg.elsys.clinic.domain.AppointmentStatus;
 import bg.elsys.clinic.domain.Attachment;
 import bg.elsys.clinic.domain.DocumentDraft;
 import bg.elsys.clinic.domain.DocumentType;
+import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.MedicalDocument;
 import bg.elsys.clinic.domain.Patient;
+import bg.elsys.clinic.domain.Prescription;
+import bg.elsys.clinic.domain.Severity;
 import bg.elsys.clinic.domain.Staff;
 import bg.elsys.clinic.domain.Visit;
+import bg.elsys.clinic.domain.WorkingHours;
 import bg.elsys.clinic.service.AppointmentService;
 import bg.elsys.clinic.service.AttachmentService;
+import bg.elsys.clinic.service.AuditService;
 import bg.elsys.clinic.service.CatalogService;
 import bg.elsys.clinic.service.DocumentService;
 import bg.elsys.clinic.service.LabService;
@@ -33,9 +40,13 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /** The doctor's pages: today's appointments, the examination, prescriptions, documents and lab orders. */
 @Controller
@@ -52,12 +63,16 @@ public class DoctorPageController {
     private final LabService labs;
     private final AttachmentService attachments;
     private final CatalogService catalog;
+    private final PatientSearch search;
+    private final MedicalProfileForms profile;
+    private final AuditService audit;
     private final Clock clock;
 
-    public DoctorPageController(StaffService staff, AppointmentService appointments,
+    DoctorPageController(StaffService staff, AppointmentService appointments,
                                 VisitService visits, MedicalRecordService records, PatientService patients,
                                 PrescriptionService prescriptions, DocumentService documents, LabService labs,
-                                AttachmentService attachments, CatalogService catalog, Clock clock) {
+                                AttachmentService attachments, CatalogService catalog, PatientSearch search,
+                                MedicalProfileForms profile, AuditService audit, Clock clock) {
         this.staff = staff;
         this.appointments = appointments;
         this.visits = visits;
@@ -68,17 +83,96 @@ public class DoctorPageController {
         this.labs = labs;
         this.attachments = attachments;
         this.catalog = catalog;
+        this.search = search;
+        this.profile = profile;
+        this.audit = audit;
         this.clock = clock;
     }
 
     @GetMapping({"", "/"})
-    public String today(Authentication auth, Model model) {
+    public String day(Authentication auth, @RequestParam(required = false) String date, Model model) {
         Staff doctor = me(auth);
-        LocalDate today = LocalDate.now(clock);
+        LocalDate chosen = Inputs.optionalDate(date);
+        LocalDate day = chosen != null ? chosen : LocalDate.now(clock);
+        List<Appointment> ofDay = appointments.forDoctorOnDay(doctor, day);
         model.addAttribute("doctor", doctor);
-        model.addAttribute("today", today);
-        model.addAttribute("appointments", appointments.forDoctorOnDay(doctor, today));
+        model.addAttribute("day", day);
+        model.addAttribute("isToday", day.equals(LocalDate.now(clock)));
+        model.addAttribute("appointments", ofDay);
+        model.addAttribute("visitIds", visits.visitIdsByAppointment(ofDay));
         return "doctor/home";
+    }
+
+    /** The week, Monday to Sunday, that contains the chosen day. */
+    @GetMapping("/week")
+    public String week(Authentication auth, @RequestParam(required = false) String date, Model model) {
+        Staff doctor = me(auth);
+        LocalDate chosen = Inputs.optionalDate(date);
+        LocalDate monday = (chosen != null ? chosen : LocalDate.now(clock))
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate sunday = monday.plusDays(6);
+        Map<LocalDate, List<Appointment>> byDay = appointments.forDoctorBetween(doctor, monday, sunday).stream()
+                .filter(appointment -> appointment.getStatus() != AppointmentStatus.CANCELLED)
+                .collect(Collectors.groupingBy(appointment -> appointment.getStartsAt().toLocalDate()));
+        model.addAttribute("doctor", doctor);
+        model.addAttribute("monday", monday);
+        model.addAttribute("sunday", sunday);
+        model.addAttribute("today", LocalDate.now(clock));
+        model.addAttribute("days", monday.datesUntil(sunday.plusDays(1)).toList());
+        model.addAttribute("byDay", byDay);
+        model.addAttribute("hours", staff.workingHoursOf(doctor.getId()).stream()
+                .collect(Collectors.toMap(WorkingHours::getDayOfWeek, hours -> hours)));
+        model.addAttribute("absences", staff.unavailabilityOf(doctor.getId()).stream()
+                .filter(absence -> absence.overlaps(monday.atStartOfDay(), sunday.plusDays(1).atStartOfDay()))
+                .toList());
+        return "doctor/week";
+    }
+
+    @GetMapping("/patients")
+    public String patients(@RequestParam(required = false) String q, Model model) {
+        if (q != null && !q.isBlank()) {
+            model.addAttribute("q", q.trim());
+            model.addAttribute("results", patients.search(q.trim()));
+        }
+        return "doctor/patients";
+    }
+
+    @PostMapping("/search")
+    public String search(@RequestParam String q, RedirectAttributes redirect) {
+        return search.search(q, "/doctor/patients", "/doctor/patients/", redirect);
+    }
+
+    @PostMapping("/patients/{id}/allergies")
+    public String addAllergy(@PathVariable Long id, @RequestParam String substance, @RequestParam Severity severity,
+                             RedirectAttributes redirect) {
+        profile.addAllergy(id, substance, severity, redirect);
+        return "redirect:/doctor/patients/" + id;
+    }
+
+    @PostMapping("/patients/{id}/conditions")
+    public String addCondition(@PathVariable Long id, @RequestParam String name,
+                               @RequestParam(required = false) String sinceYear, RedirectAttributes redirect) {
+        profile.addCondition(id, name, sinceYear, redirect);
+        return "redirect:/doctor/patients/" + id;
+    }
+
+    @PostMapping("/patients/{id}/allergies/{allergyId}/remove")
+    public String removeAllergy(@PathVariable Long id, @PathVariable Long allergyId, RedirectAttributes redirect) {
+        profile.removeAllergy(id, allergyId, redirect);
+        return "redirect:/doctor/patients/" + id;
+    }
+
+    @PostMapping("/patients/{id}/conditions/{conditionId}/remove")
+    public String removeCondition(@PathVariable Long id, @PathVariable Long conditionId, RedirectAttributes redirect) {
+        profile.removeCondition(id, conditionId, redirect);
+        return "redirect:/doctor/patients/" + id;
+    }
+
+    @PostMapping("/patients/{id}/blood-type")
+    public String bloodType(@PathVariable Long id, @RequestParam(required = false) String bloodType,
+                            RedirectAttributes redirect) {
+        profile.updateBloodType(id, bloodType, redirect);
+        return "redirect:/doctor/patients/" + id;
     }
 
     @PostMapping("/appointments/{id}/start")
@@ -101,6 +195,7 @@ public class DoctorPageController {
         model.addAttribute("documents", documents.forVisit(visit));
         model.addAttribute("labOrders", labs.ordersOf(visit));
         model.addAttribute("attachments", attachments.forVisit(visit));
+        model.addAttribute("changes", audit.changesOf("Visit", id));
         model.addAttribute("labTests", catalog.labTests());
         model.addAttribute("medicines", catalog.medicines());
         model.addAttribute("documentTypes", DocumentType.values());
@@ -117,6 +212,23 @@ public class DoctorPageController {
                 Inputs.optionalText(diagnosisCode), Inputs.optionalText(treatment),
                 Inputs.optionalText(recommendations));
         redirect.addFlashAttribute("message", "Прегледът е запазен.");
+        return "redirect:/doctor/visits/" + id;
+    }
+
+    @PostMapping("/visits/{id}/measurements")
+    public String measure(Authentication auth, @PathVariable Long id, @RequestParam(required = false) String weightKg,
+                          @RequestParam(required = false) String heightCm,
+                          @RequestParam(required = false) String temperatureC,
+                          @RequestParam(required = false) String pulse,
+                          @RequestParam(required = false) String systolic,
+                          @RequestParam(required = false) String diastolic, RedirectAttributes redirect) {
+        Visit visit = visits.open(id, auth.getName());
+        if (visit.isLocked()) {
+            throw new DomainRuleViolation("Визитата е заключена и не може да се променя");
+        }
+        records.addMeasurement(visit.getAppointment().getPatient().getId(), id,
+                Inputs.measurement(weightKg, heightCm, temperatureC, pulse, systolic, diastolic));
+        redirect.addFlashAttribute("message", "Измерванията са записани.");
         return "redirect:/doctor/visits/" + id;
     }
 
@@ -198,6 +310,13 @@ public class DoctorPageController {
         return Downloads.pdf(documents.pdf(id), document.getNumber());
     }
 
+    @GetMapping("/prescriptions/{id}/pdf")
+    public ResponseEntity<byte[]> prescriptionPdf(Authentication auth, @PathVariable Long id) {
+        Prescription prescription = prescriptions.get(id);
+        ownVisit(prescription.getVisit().getAppointment().getDoctor(), auth.getName());
+        return Downloads.pdf(prescriptions.pdf(id), prescription.getNumber());
+    }
+
     /** A patient's history for the doctor. Opening the file is logged for the patient. */
     @GetMapping("/patients/{id}")
     public String patient(Authentication auth, @PathVariable Long id, Model model) {
@@ -205,10 +324,13 @@ public class DoctorPageController {
         model.addAttribute("doctor", me(auth));
         model.addAttribute("patient", patient);
         model.addAttribute("maskedEgn", patients.maskedEgn(patient));
-        model.addAttribute("allergies", patients.allergiesOf(patient));
-        model.addAttribute("conditions", patients.conditionsOf(patient));
+        profile.fill(model, patient, "/doctor/patients/" + id);
         model.addAttribute("measurements", records.measurementsOf(patient));
-        model.addAttribute("visits", records.historyOf(patient));
+        List<Visit> history = records.historyOf(patient);
+        model.addAttribute("visits", history);
+        model.addAttribute("prescriptions", prescriptions.forPatient(patient));
+        model.addAttribute("documents", history.stream()
+                .flatMap(visit -> documents.forVisit(visit).stream()).toList());
         model.addAttribute("labResults", labs.resultsOf(patient));
         return "doctor/patient";
     }

@@ -1,14 +1,12 @@
 package bg.elsys.clinic.web.page;
 
 import bg.elsys.clinic.domain.Appointment;
+import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.InsuranceStatus;
-import bg.elsys.clinic.domain.MedicalService;
 import bg.elsys.clinic.domain.Patient;
 import bg.elsys.clinic.domain.Staff;
 import bg.elsys.clinic.service.AppointmentService;
-import bg.elsys.clinic.service.CatalogService;
 import bg.elsys.clinic.service.PatientService;
-import bg.elsys.clinic.service.ScheduleService;
 import bg.elsys.clinic.service.StaffService;
 import bg.elsys.clinic.service.WaitlistService;
 import jakarta.validation.Valid;
@@ -28,7 +26,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,20 +47,19 @@ public class ReceptionPageController {
 
     private final PatientService patients;
     private final StaffService staff;
-    private final CatalogService catalog;
     private final AppointmentService appointments;
-    private final ScheduleService schedule;
+    private final BookingForm booking;
+    private final PatientSearch search;
     private final WaitlistService waitlist;
     private final Clock clock;
 
-    public ReceptionPageController(PatientService patients, StaffService staff,
-                                   CatalogService catalog, AppointmentService appointments,
-                                   ScheduleService schedule, WaitlistService waitlist, Clock clock) {
+    ReceptionPageController(PatientService patients, StaffService staff, AppointmentService appointments,
+                            BookingForm booking, PatientSearch search, WaitlistService waitlist, Clock clock) {
         this.patients = patients;
         this.staff = staff;
-        this.catalog = catalog;
         this.appointments = appointments;
-        this.schedule = schedule;
+        this.booking = booking;
+        this.search = search;
         this.waitlist = waitlist;
         this.clock = clock;
     }
@@ -85,19 +81,37 @@ public class ReceptionPageController {
         return "reception/home";
     }
 
+    @PostMapping("/search")
+    public String search(@RequestParam String q, RedirectAttributes redirect) {
+        return search.search(q, "/reception", "/reception/patients/", redirect);
+    }
+
     @PostMapping("/patients")
     public String register(@Valid @ModelAttribute("form") PatientForm form, BindingResult binding,
                            RedirectAttributes redirect) {
         if (binding.hasErrors()) {
             redirect.addFlashAttribute("error", "Проверете полетата: всички са задължителни, а потребителското име "
                     + "е от 3 до 32 латински букви, цифри или _ . -, а паролата е поне 8 символа.");
-            return "redirect:/reception";
+            return backToForm(form, redirect);
         }
-        Patient patient = patients.register(new PatientService.Registration(form.egn(), form.firstName(),
-                form.lastName(), form.phone(), InsuranceStatus.valueOf(form.insuranceStatus()),
-                form.username(), form.password()));
+        Patient patient;
+        try {
+            patient = patients.register(new PatientService.Registration(form.egn().trim(), form.firstName(),
+                    form.lastName(), form.phone(), InsuranceStatus.valueOf(form.insuranceStatus()),
+                    form.username(), form.password()));
+        } catch (DomainRuleViolation | IllegalArgumentException refused) {
+            redirect.addFlashAttribute("error", refused.getMessage());
+            return backToForm(form, redirect);
+        }
         redirect.addFlashAttribute("message", "Пациентът е регистриран.");
         return "redirect:/reception/patients/" + patient.getId();
+    }
+
+    /** Keeps what was typed, so that one mistake does not mean typing everything again. The password is left out. */
+    private static String backToForm(PatientForm form, RedirectAttributes redirect) {
+        redirect.addFlashAttribute("typed", new PatientForm(form.egn(), form.firstName(), form.lastName(),
+                form.phone(), form.insuranceStatus(), form.username(), null));
+        return "redirect:/reception";
     }
 
     @GetMapping("/patients/{id}")
@@ -108,27 +122,16 @@ public class ReceptionPageController {
         model.addAttribute("patient", patient);
         model.addAttribute("maskedEgn", patients.maskedEgn(patient));
         model.addAttribute("appointments", appointments.forPatient(patient));
-        model.addAttribute("doctors", staff.doctors());
-        model.addAttribute("services", catalog.services());
-        Long chosenDoctor = Inputs.optionalId(doctorId);
-        Long chosenService = Inputs.optionalId(serviceId);
-        LocalDate day = Inputs.optionalDate(date);
-        if (chosenDoctor != null && chosenService != null && day != null) {
-            Staff doctor = staff.get(chosenDoctor);
-            MedicalService service = catalog.service(chosenService);
-            List<LocalDateTime> free = schedule.freeSlots(doctor, service, day);
-            model.addAttribute("chosenDoctor", doctor);
-            model.addAttribute("chosenService", service);
-            model.addAttribute("chosenDate", day);
-            model.addAttribute("slots", free);
-        }
+        model.addAttribute("waiting", waitlist.entriesOf(patient));
+        model.addAttribute("insuranceStatuses", InsuranceStatus.values());
+        booking.fill(model, doctorId, serviceId, date, patient.getPersonalDoctor());
         return "reception/patient";
     }
 
     @PostMapping("/patients/{id}/appointments")
     public String book(@PathVariable Long id, @RequestParam String doctorId, @RequestParam String serviceId,
                        @RequestParam String startsAt, RedirectAttributes redirect) {
-        appointments.book(id, Inputs.requiredId(doctorId, "лекар"), Inputs.requiredId(serviceId, "услуга"),
+        BookingChoice.required(serviceId).book(appointments, id, Inputs.requiredId(doctorId, "лекар"),
                 Inputs.requiredDateTime(startsAt, "час"));
         redirect.addFlashAttribute("message", "Часът е записан.");
         return "redirect:/reception/patients/" + id;
@@ -146,6 +149,44 @@ public class ReceptionPageController {
         appointments.markNoShow(id);
         redirect.addFlashAttribute("message", "Часът е отбелязан като неявяване.");
         return "redirect:/reception/patients/" + patientId;
+    }
+
+    @PostMapping("/appointments/{id}/cancel")
+    public String cancel(@PathVariable Long id, @RequestParam Long patientId, RedirectAttributes redirect) {
+        appointments.cancel(id, patientId);
+        redirect.addFlashAttribute("message", "Часът е отменен.");
+        return "redirect:/reception/patients/" + patientId;
+    }
+
+    @GetMapping("/appointments/{id}/reschedule")
+    public String rescheduleForm(@PathVariable Long id, @RequestParam(required = false) String date, Model model) {
+        Appointment appointment = appointments.get(id);
+        return booking.reschedule(model, appointment, date, "/reception/patients/" + appointment.getPatient().getId(),
+                "/reception/appointments/" + id + "/reschedule");
+    }
+
+    @PostMapping("/appointments/{id}/reschedule")
+    public String reschedule(@PathVariable Long id, @RequestParam String startsAt, RedirectAttributes redirect) {
+        appointments.reschedule(id, Inputs.requiredDateTime(startsAt, "час"), null);
+        redirect.addFlashAttribute("message", "Часът е пренасрочен.");
+        return "redirect:/reception/patients/" + appointments.get(id).getPatient().getId();
+    }
+
+    @PostMapping("/patients/{id}/contact")
+    public String contact(@PathVariable Long id, @RequestParam String phone, @RequestParam(required = false) String email,
+                          @RequestParam(required = false) String address,
+                          @RequestParam(required = false) String emergencyContact, RedirectAttributes redirect) {
+        patients.updateContact(id, phone, email, address, emergencyContact);
+        redirect.addFlashAttribute("message", "Данните за контакт са записани.");
+        return "redirect:/reception/patients/" + id;
+    }
+
+    @PostMapping("/patients/{id}/insurance")
+    public String insurance(@PathVariable Long id, @RequestParam InsuranceStatus insuranceStatus,
+                            @RequestParam(required = false) String personalDoctorId, RedirectAttributes redirect) {
+        patients.updateInsuranceAndDoctor(id, insuranceStatus, Inputs.optionalId(personalDoctorId));
+        redirect.addFlashAttribute("message", "Осигуряването и личният лекар са записани.");
+        return "redirect:/reception/patients/" + id;
     }
 
     @PostMapping("/patients/{id}/waitlist")

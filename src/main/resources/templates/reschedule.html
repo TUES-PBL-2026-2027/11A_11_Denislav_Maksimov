@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::section})}">
+<head><title>Пренасрочване на час · Клиника</title></head>
+<body>
+<section class="card">
+    <h1>Пренасрочване на час</h1>
+    <dl>
+        <dt>Пациент</dt><dd th:text="${appointment.patient.fullName()}"></dd>
+        <dt>Лекар</dt><dd th:text="${appointment.doctor.fullName()}"></dd>
+        <dt>Услуга</dt><dd th:text="${appointment.service.name()}"></dd>
+        <dt>Сегашен час</dt><dd th:text="${#temporals.format(appointment.startsAt, 'dd.MM.yyyy HH:mm')}"></dd>
+    </dl>
+    <form th:action="@{${url}}" method="get" class="row wrap">
+        <label>Нов ден <input type="date" name="date" required th:min="${today}" th:value="${chosenDate}"></label>
+        <button type="submit">Покажи свободните часове</button>
+    </form>
+    <p class="muted" th:text="${'Свободни часове за ' + #temporals.format(chosenDate, 'dd.MM.yyyy') + ':'}"></p>
+    <div class="slots">
+        <form th:each="slot : ${slots}" th:action="@{${url}}" method="post" class="inline">
+            <input type="hidden" name="startsAt" th:value="${slot}">
+            <button type="submit" class="slot" th:text="${#temporals.format(slot, 'HH:mm')}"></button>
+        </form>
+    </div>
+    <p th:if="${slots.isEmpty()}" class="empty">Няма свободни часове за този ден. Изберете друг ден.</p>
+    <p><a th:href="@{${backUrl}}">Назад без промяна</a></p>
+</section>
+</body>
+</html>

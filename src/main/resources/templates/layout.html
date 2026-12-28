@@ -4,23 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:replace="${title}">Клиника</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/img/logo.svg}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script th:src="@{/js/app.js}" defer></script>
 </head>
 <body>
 <header class="topbar">
-    <a class="brand" th:href="@{/home}">Клиника</a>
+    <a class="brand" th:href="@{/home}"><img th:src="@{/img/logo.svg}" alt="" width="28" height="28"> Клиника</a>
     <nav th:if="${role != null}" aria-label="Основна навигация">
         <a th:if="${role == 'PATIENT'}" th:href="@{/patient}">Моите часове</a>
         <a th:if="${role == 'PATIENT'}" th:href="@{/patient/access-log}">Кой е виждал картата ми</a>
         <a th:if="${role == 'DOCTOR'}" th:href="@{/doctor}">Днешни часове</a>
+        <a th:if="${role == 'DOCTOR'}" th:href="@{/doctor/week}">Седмица</a>
+        <a th:if="${role == 'DOCTOR'}" th:href="@{/doctor/patients}">Пациенти</a>
         <a th:if="${role == 'NURSE'}" th:href="@{/nurse}">Пациенти и анализи</a>
         <a th:if="${role == 'RECEPTIONIST'}" th:href="@{/reception}">Рецепция</a>
         <a th:if="${role == 'CASHIER'}" th:href="@{/cashier}">Каса</a>
         <a th:if="${role == 'ADMIN'}" th:href="@{/admin}">Администрация</a>
         <a th:if="${role == 'ADMIN'}" th:href="@{/admin/reports}">Отчети</a>
+        <a th:if="${role == 'ADMIN'}" th:href="@{/admin/access-log}">Достъп до картони</a>
     </nav>
     <div class="topbar-end">
         <a th:href="@{/verify}">Провери документ</a>
+        <a th:if="${role != null}" th:href="@{/account}">Моят профил</a>
         <form th:if="${role != null}" th:action="@{/logout}" method="post" class="inline">
             <button class="link" type="submit">Изход</button>
         </form>
