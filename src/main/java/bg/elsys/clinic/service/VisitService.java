@@ -15,6 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Runs the examination itself. Only the doctor of the appointment may open, change or close its visit.
@@ -58,6 +62,16 @@ public class VisitService {
         });
     }
 
+    /** The visits that have been started for the given appointments, by appointment id. */
+    @Transactional(readOnly = true)
+    public Map<Long, Long> visitIdsByAppointment(List<Appointment> appointmentsOfDay) {
+        Map<Long, Long> ids = new HashMap<>();
+        for (Appointment appointment : appointmentsOfDay) {
+            visits.findByAppointment(appointment).ifPresent(visit -> ids.put(appointment.getId(), visit.getId()));
+        }
+        return ids;
+    }
+
     /** Opens a visit for reading. Every opening is logged. */
     @Transactional
     public Visit open(Long visitId, String doctorUsername) {
@@ -71,7 +85,7 @@ public class VisitService {
                                   String treatment, String recommendations) {
         Visit visit = ownedVisit(visitId, doctorUsername);
         Icd10Code diagnosis = diagnosisCode == null || diagnosisCode.isBlank() ? null
-                : icd10.findById(diagnosisCode.trim())
+                : icd10.findById(diagnosisCode.trim().toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new DomainRuleViolation("Непознат код по МКБ-10: " + diagnosisCode));
         visit.updateExamination(complaint, diagnosis, treatment, recommendations);
         audit.record(AuditAction.UPDATE, "Visit", visitId, visit.getAppointment().getPatient().getId());

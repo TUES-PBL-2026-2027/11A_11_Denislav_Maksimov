@@ -44,7 +44,16 @@ public class WaitlistService {
             throw new DomainRuleViolation("Изберете дата, която не е в миналото");
         }
         Staff doctor = staff.get(doctorId);
+        if (waitlist.existsByPatientAndDoctorAndDesiredDateAndNotifiedAtIsNull(patient, doctor, desiredDate)) {
+            throw new DomainRuleViolation("Вече има запис в списъка за чакане за този лекар и ден");
+        }
         return waitlist.save(new WaitlistEntry(patient, doctor, desiredDate, LocalDateTime.now(clock)));
+    }
+
+    /** The patient's entries, the latest wanted day first. */
+    @Transactional(readOnly = true)
+    public List<WaitlistEntry> entriesOf(Patient patient) {
+        return waitlist.findByPatientOrderByDesiredDateDesc(patient);
     }
 
     @EventListener

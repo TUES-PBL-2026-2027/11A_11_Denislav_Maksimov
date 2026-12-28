@@ -126,6 +126,12 @@ public class CatalogService {
                 .orElseThrow(() -> new DomainRuleViolation("Услугата не е намерена"));
     }
 
+    @Transactional(readOnly = true)
+    public ServicePackage servicePackage(Long id) {
+        return packages.findById(id)
+                .orElseThrow(() -> new DomainRuleViolation("Пакетът не е намерен"));
+    }
+
     private Medicine medicine(Long id) {
         return medicines.findById(id)
                 .orElseThrow(() -> new DomainRuleViolation("Лекарството не е намерено"));

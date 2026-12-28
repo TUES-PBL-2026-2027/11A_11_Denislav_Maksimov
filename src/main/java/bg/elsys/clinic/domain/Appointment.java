@@ -31,9 +31,15 @@ public class Appointment extends BaseEntity {
     @JoinColumn(name = "doctor_id", nullable = false)
     private Staff doctor;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "service_id", nullable = false)
+    /** Set when a single service is booked; empty when a package is booked. */
+    @ManyToOne
+    @JoinColumn(name = "service_id")
     private MedicalService service;
+
+    /** Set when a package is booked; empty when a single service is booked. */
+    @ManyToOne
+    @JoinColumn(name = "package_id")
+    private ServicePackage servicePackage;
 
     @Column(name = "starts_at", nullable = false)
     private LocalDateTime startsAt;
@@ -48,30 +54,36 @@ public class Appointment extends BaseEntity {
     @Column(name = "active_start", insertable = false, updatable = false)
     private LocalDateTime activeStart;
 
+    @Column(name = "reminded_at")
+    private LocalDateTime remindedAt;
+
     protected Appointment() {
     }
 
-    private Appointment(Patient patient, Staff doctor, MedicalService service, LocalDateTime startsAt) {
+    private Appointment(Patient patient, Staff doctor, ServiceItem item, LocalDateTime startsAt) {
         this.patient = Objects.requireNonNull(patient, "patient");
         this.doctor = Objects.requireNonNull(doctor, "doctor");
-        this.service = Objects.requireNonNull(service, "service");
+        Objects.requireNonNull(item, "item");
+        this.service = item instanceof MedicalService single ? single : null;
+        this.servicePackage = item instanceof ServicePackage several ? several : null;
         this.startsAt = Objects.requireNonNull(startsAt, "startsAt");
-        this.endsAt = startsAt.plusMinutes(service.durationMinutes());
+        this.endsAt = startsAt.plusMinutes(item.durationMinutes());
         this.status = AppointmentStatus.BOOKED;
     }
 
-    public static Appointment book(Patient patient, Staff doctor, MedicalService service, LocalDateTime startsAt) {
+    public static Appointment book(Patient patient, Staff doctor, ServiceItem item, LocalDateTime startsAt) {
         if (!doctor.isActive()) {
             throw new DomainRuleViolation("Лекарят не приема нови пациенти");
         }
-        return new Appointment(patient, doctor, service, startsAt);
+        return new Appointment(patient, doctor, item, startsAt);
     }
 
     /** Moves the appointment to another start time; the length stays the same. */
     public void reschedule(LocalDateTime newStart) {
         requireActive("пренасрочен");
         this.startsAt = Objects.requireNonNull(newStart, "newStart");
-        this.endsAt = newStart.plusMinutes(service.durationMinutes());
+        this.endsAt = newStart.plusMinutes(getService().durationMinutes());
+        this.remindedAt = null;
     }
 
     public void confirm() {
@@ -88,6 +100,14 @@ public class Appointment extends BaseEntity {
 
     public void markNoShow() {
         moveTo(AppointmentStatus.NO_SHOW);
+    }
+
+    public boolean isReminded() {
+        return remindedAt != null;
+    }
+
+    public void markReminded(LocalDateTime now) {
+        this.remindedAt = now;
     }
 
     /** True when this appointment overlaps the period [start, end). */
@@ -117,8 +137,9 @@ public class Appointment extends BaseEntity {
         return doctor;
     }
 
-    public MedicalService getService() {
-        return service;
+    /** What was booked: a single service or a package. Both are priced and timed the same way. */
+    public ServiceItem getService() {
+        return service != null ? service : servicePackage;
     }
 
     public LocalDateTime getStartsAt() {

@@ -10,6 +10,8 @@ import java.util.List;
 
 public interface WaitlistRepository extends JpaRepository<WaitlistEntry, Long> {
 
+    List<WaitlistEntry> findByPatientOrderByDesiredDateDesc(Patient patient);
+
     List<WaitlistEntry> findByDoctorAndNotifiedAtIsNullOrderByCreatedAtAsc(Staff doctor);
 
     boolean existsByPatientAndDoctorAndDesiredDateAndNotifiedAtIsNull(Patient patient, Staff doctor,

@@ -1,6 +1,6 @@
 package bg.elsys.clinic.service;
 
-import bg.elsys.clinic.domain.MedicalService;
+import bg.elsys.clinic.domain.ServiceItem;
 import bg.elsys.clinic.domain.Staff;
 import bg.elsys.clinic.domain.WorkingHours;
 import bg.elsys.clinic.repository.AppointmentRepository;
@@ -43,7 +43,7 @@ public class ScheduleService {
 
     /** The start times of free slots on one day. Slots are as long as the service. */
     @Transactional(readOnly = true)
-    public List<LocalDateTime> freeSlots(Staff doctor, MedicalService service, LocalDate day) {
+    public List<LocalDateTime> freeSlots(Staff doctor, ServiceItem service, LocalDate day) {
         Optional<WorkingHours> hours = workingHours.findByStaffAndDayOfWeek(doctor, day.getDayOfWeek());
         if (hours.isEmpty()) {
             return List.of();
@@ -63,7 +63,7 @@ public class ScheduleService {
 
     /** The free times closest to the wanted one, searched over the next {@value #SEARCH_DAYS} days. */
     @Transactional(readOnly = true)
-    public List<LocalDateTime> nearestFreeSlots(Staff doctor, MedicalService service,
+    public List<LocalDateTime> nearestFreeSlots(Staff doctor, ServiceItem service,
                                                 LocalDateTime wanted, int count) {
         List<LocalDateTime> candidates = new ArrayList<>();
         LocalDate first = wanted.toLocalDate();
