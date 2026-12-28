@@ -1,5 +1,6 @@
 package bg.elsys.clinic.domain;
 
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -13,6 +14,9 @@ public enum AppointmentStatus {
     COMPLETED,
     CANCELLED,
     NO_SHOW;
+
+    /** The bookings that still take up the doctor's time. */
+    public static final Set<AppointmentStatus> ACTIVE = Collections.unmodifiableSet(EnumSet.of(BOOKED, CONFIRMED));
 
     /** The states this one may move to. The final states allow no move at all. */
     public Set<AppointmentStatus> nextStates() {
@@ -40,6 +44,6 @@ public enum AppointmentStatus {
 
     /** A booking that still takes up the doctor's time. */
     public boolean isActive() {
-        return this == BOOKED || this == CONFIRMED;
+        return ACTIVE.contains(this);
     }
 }

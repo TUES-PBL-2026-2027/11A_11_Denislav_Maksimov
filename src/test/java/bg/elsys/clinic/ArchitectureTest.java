@@ -1,9 +1,11 @@
 package bg.elsys.clinic;
 
+import bg.elsys.clinic.domain.DomainRuleViolation;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import org.springframework.security.access.AccessDeniedException;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
@@ -24,6 +26,12 @@ class ArchitectureTest {
     static final ArchRule domainDoesNotDependOnOuterLayers = noClasses()
             .that().resideInAPackage("..domain..")
             .should().dependOnClassesThat().resideInAnyPackage("..service..", "..web..", "..infrastructure..", "..config..");
+
+    @ArchTest
+    static final ArchRule pagesDoNotDecideBusinessRules = noClasses()
+            .that().resideInAPackage("..web..")
+            .should().callConstructor(DomainRuleViolation.class, String.class)
+            .orShould().callConstructor(AccessDeniedException.class, String.class);
 
     @ArchTest
     static final ArchRule packagesDoNotDependOnEachOtherInACircle = slices()

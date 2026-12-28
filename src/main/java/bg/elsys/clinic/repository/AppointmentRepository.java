@@ -14,9 +14,12 @@ import java.util.List;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
 
+    /** Given as {@code excludeId} when no appointment is left out: no real id is 0. */
+    long NO_APPOINTMENT = 0L;
+
     /**
      * Active appointments of a doctor that overlap [start, end). Pass the id of the appointment being
-     * moved as {@code excludeId}, or 0 when booking a new one: no real id is 0.
+     * moved as {@code excludeId}, or {@link #NO_APPOINTMENT} when booking a new one.
      */
     @Query("""
             select a from Appointment a
@@ -30,14 +33,22 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                                             @Param("end") LocalDateTime end,
                                             @Param("excludeId") long excludeId);
 
-    List<Appointment> findByDoctorAndStartsAtBetweenOrderByStartsAtAsc(Staff doctor,
-                                                                       LocalDateTime from,
-                                                                       LocalDateTime to);
-
     List<Appointment> findByPatientOrderByStartsAtDesc(Patient patient);
 
-    List<Appointment> findByStatusInAndStartsAtBetween(Collection<AppointmentStatus> statuses,
-                                                       LocalDateTime from, LocalDateTime to);
+    /** The doctor's appointments that start in [from, to), in the order of the day. */
+    @Query("""
+            select a from Appointment a
+            where a.doctor = :doctor and a.startsAt >= :from and a.startsAt < :to
+            order by a.startsAt
+            """)
+    List<Appointment> findOfDoctorBetween(@Param("doctor") Staff doctor, @Param("from") LocalDateTime from,
+                                          @Param("to") LocalDateTime to);
 
-    List<Appointment> findByStartsAtBetween(LocalDateTime from, LocalDateTime to);
+    /** Appointments with one of the statuses that start in [from, to). */
+    @Query("""
+            select a from Appointment a
+            where a.status in :statuses and a.startsAt >= :from and a.startsAt < :to
+            """)
+    List<Appointment> findWithStatusBetween(@Param("statuses") Collection<AppointmentStatus> statuses,
+                                            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

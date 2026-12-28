@@ -73,8 +73,8 @@ public class PageAdvice {
                 String path = uri.getRawPath() == null ? "/home" : uri.getRawPath();
                 return uri.getRawQuery() == null ? path : path + "?" + uri.getRawQuery();
             }
-        } catch (IllegalArgumentException ignored) {
-            // a malformed referer is not worth a message; fall through to the home page
+        } catch (IllegalArgumentException malformed) {
+            LOG.debug("The Referer header is not an address, so the user goes to the home page", malformed);
         }
         return "/home";
     }

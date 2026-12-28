@@ -4,10 +4,8 @@ import bg.elsys.clinic.domain.Appointment;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.InsuranceStatus;
 import bg.elsys.clinic.domain.Patient;
-import bg.elsys.clinic.domain.Staff;
 import bg.elsys.clinic.service.AppointmentService;
 import bg.elsys.clinic.service.PatientService;
-import bg.elsys.clinic.service.StaffService;
 import bg.elsys.clinic.service.WaitlistService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -26,8 +24,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
 
 /** The reception desk: registering patients, booking, confirming arrivals and the waiting list. */
 @Controller
@@ -46,17 +42,15 @@ public class ReceptionPageController {
     }
 
     private final PatientService patients;
-    private final StaffService staff;
     private final AppointmentService appointments;
     private final BookingForm booking;
     private final PatientSearch search;
     private final WaitlistService waitlist;
     private final Clock clock;
 
-    ReceptionPageController(PatientService patients, StaffService staff, AppointmentService appointments,
-                            BookingForm booking, PatientSearch search, WaitlistService waitlist, Clock clock) {
+    ReceptionPageController(PatientService patients, AppointmentService appointments, BookingForm booking,
+                            PatientSearch search, WaitlistService waitlist, Clock clock) {
         this.patients = patients;
-        this.staff = staff;
         this.appointments = appointments;
         this.booking = booking;
         this.search = search;
@@ -67,12 +61,8 @@ public class ReceptionPageController {
     @GetMapping({"", "/"})
     public String home(@RequestParam(required = false) String q, Model model) {
         LocalDate today = LocalDate.now(clock);
-        List<Appointment> todays = new ArrayList<>();
-        for (Staff doctor : staff.doctors()) {
-            todays.addAll(appointments.forDoctorOnDay(doctor, today));
-        }
         model.addAttribute("today", today);
-        model.addAttribute("todays", todays);
+        model.addAttribute("todays", appointments.ofAllDoctorsOn(today));
         if (q != null && !q.isBlank()) {
             model.addAttribute("q", q.trim());
             model.addAttribute("results", patients.search(q.trim()));
@@ -153,7 +143,7 @@ public class ReceptionPageController {
 
     @PostMapping("/appointments/{id}/cancel")
     public String cancel(@PathVariable Long id, @RequestParam Long patientId, RedirectAttributes redirect) {
-        appointments.cancel(id, patientId);
+        appointments.cancel(id);
         redirect.addFlashAttribute("message", "Часът е отменен.");
         return "redirect:/reception/patients/" + patientId;
     }
@@ -167,7 +157,7 @@ public class ReceptionPageController {
 
     @PostMapping("/appointments/{id}/reschedule")
     public String reschedule(@PathVariable Long id, @RequestParam String startsAt, RedirectAttributes redirect) {
-        appointments.reschedule(id, Inputs.requiredDateTime(startsAt, "час"), null);
+        appointments.reschedule(id, Inputs.requiredDateTime(startsAt, "час"));
         redirect.addFlashAttribute("message", "Часът е пренасрочен.");
         return "redirect:/reception/patients/" + appointments.get(id).getPatient().getId();
     }

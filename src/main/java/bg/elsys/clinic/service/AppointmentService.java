@@ -5,6 +5,7 @@ import bg.elsys.clinic.domain.AuditAction;
 import bg.elsys.clinic.domain.DateFormats;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.Patient;
+import bg.elsys.clinic.domain.Role;
 import bg.elsys.clinic.domain.ServiceItem;
 import bg.elsys.clinic.domain.Staff;
 import bg.elsys.clinic.repository.AppointmentRepository;
@@ -24,6 +25,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Books, moves and cancels appointments.
@@ -84,7 +86,7 @@ public class AppointmentService {
         Patient patient = patients.findById(patientId)
                 .orElseThrow(() -> new DomainRuleViolation("Пациентът не е намерен"));
         Staff doctor = lockDoctor(doctorId);
-        requireBookable(doctor, item, start, 0L);
+        requireBookable(doctor, item, start, AppointmentRepository.NO_APPOINTMENT);
         item.priceOn(start.toLocalDate()); // refuses a service that has no price yet, or the visit could not be billed
 
         Appointment saved = saveOrReportConflict(Appointment.book(patient, doctor, item, start));
@@ -94,37 +96,54 @@ public class AppointmentService {
         return saved;
     }
 
-    /**
-     * Cancels an appointment. When {@code patientId} is given, only that patient's own appointment may be cancelled.
-     */
+    /** Cancels an appointment for the reception desk, which may cancel any of them. */
     @Transactional
-    public void cancel(Long appointmentId, Long patientId) {
-        Appointment appointment = ownedAppointment(appointmentId, patientId);
+    public void cancel(Long appointmentId) {
+        cancel(get(appointmentId));
+    }
+
+    /** Cancels an appointment for a patient, who may cancel only their own. */
+    @Transactional
+    public void cancelOwn(Long appointmentId, Long patientId) {
+        cancel(getOwn(appointmentId, patientId));
+    }
+
+    private void cancel(Appointment appointment) {
         requireNotStarted(appointment);
         appointment.cancel();
         events.publishEvent(new AppointmentCancelled(appointment.getDoctor().getId(), appointment.getStartsAt()));
         notifier.notify(appointment.getPatient().getUserAccount(),
                 "Часът ви на " + appointment.getStartsAt().format(DateFormats.DATE_TIME) + " е отменен.");
-        audit.record(AuditAction.UPDATE, "Appointment", appointmentId, appointment.getPatient().getId());
+        audit.record(AuditAction.UPDATE, "Appointment", appointment.getId(), appointment.getPatient().getId());
     }
 
-    /** Moves an appointment to another time with the same doctor. The old time is offered to the waiting list. */
+    /** Moves an appointment for the reception desk to another time with the same doctor. */
     @Transactional
-    public void reschedule(Long appointmentId, LocalDateTime newStart, Long patientId) {
-        Appointment appointment = ownedAppointment(appointmentId, patientId);
+    public void reschedule(Long appointmentId, LocalDateTime newStart) {
+        reschedule(get(appointmentId), newStart);
+    }
+
+    /** Moves an appointment for a patient, who may move only their own. */
+    @Transactional
+    public void rescheduleOwn(Long appointmentId, Long patientId, LocalDateTime newStart) {
+        reschedule(getOwn(appointmentId, patientId), newStart);
+    }
+
+    /** The old time is offered to the waiting list. */
+    private void reschedule(Appointment appointment, LocalDateTime newStart) {
         requireNotStarted(appointment);
         LocalDateTime oldStart = appointment.getStartsAt();
         if (newStart.equals(oldStart)) {
             throw new DomainRuleViolation("Часът вече е записан за това време");
         }
         Staff doctor = lockDoctor(appointment.getDoctor().getId());
-        requireBookable(doctor, appointment.getService(), newStart, appointmentId);
+        requireBookable(doctor, appointment.getService(), newStart, appointment.getId());
         appointment.reschedule(newStart);
         saveOrReportConflict(appointment);
         events.publishEvent(new AppointmentCancelled(doctor.getId(), oldStart));
         notifier.notify(appointment.getPatient().getUserAccount(),
                 "Часът ви е пренасрочен за " + newStart.format(DateFormats.DATE_TIME) + ".");
-        audit.record(AuditAction.UPDATE, "Appointment", appointmentId, appointment.getPatient().getId());
+        audit.record(AuditAction.UPDATE, "Appointment", appointment.getId(), appointment.getPatient().getId());
     }
 
     @Transactional
@@ -150,7 +169,11 @@ public class AppointmentService {
     /** The appointment, if it belongs to this patient. */
     @Transactional(readOnly = true)
     public Appointment getOwn(Long appointmentId, Long patientId) {
-        return ownedAppointment(appointmentId, patientId);
+        Appointment appointment = get(appointmentId);
+        if (!appointment.getPatient().getId().equals(patientId)) {
+            throw new AccessDeniedException("Този час не е ваш");
+        }
+        return appointment;
     }
 
     @Transactional(readOnly = true)
@@ -172,16 +195,15 @@ public class AppointmentService {
     /** The doctor's appointments from the first to the last day, both included. */
     @Transactional(readOnly = true)
     public List<Appointment> forDoctorBetween(Staff doctor, LocalDate first, LocalDate last) {
-        return appointments.findByDoctorAndStartsAtBetweenOrderByStartsAtAsc(doctor,
-                first.atStartOfDay(), last.plusDays(1).atStartOfDay().minusNanos(1000));
+        return appointments.findOfDoctorBetween(doctor, first.atStartOfDay(), last.plusDays(1).atStartOfDay());
     }
 
-    private Appointment ownedAppointment(Long appointmentId, Long patientId) {
-        Appointment appointment = get(appointmentId);
-        if (patientId != null && !appointment.getPatient().getId().equals(patientId)) {
-            throw new AccessDeniedException("Този час не е ваш");
-        }
-        return appointment;
+    /** Everyone's appointments on one day, doctor by doctor. */
+    @Transactional(readOnly = true)
+    public List<Appointment> ofAllDoctorsOn(LocalDate day) {
+        return staff.findActiveByRole(Role.DOCTOR).stream()
+                .flatMap(doctor -> forDoctorOnDay(doctor, day).stream())
+                .toList();
     }
 
     /** A past appointment, or one whose examination has begun, can no longer be moved or cancelled. */
@@ -218,7 +240,7 @@ public class AppointmentService {
             return " Няма свободни часове през следващите дни.";
         }
         return " Най-близките свободни часове: "
-                + nearest.stream().map(slot -> slot.format(DateFormats.DATE_TIME)).reduce((a, b) -> a + ", " + b).orElse("");
+                + nearest.stream().map(slot -> slot.format(DateFormats.DATE_TIME)).collect(Collectors.joining(", "));
     }
 
     private Appointment saveOrReportConflict(Appointment appointment) {

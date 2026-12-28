@@ -2,13 +2,10 @@ package bg.elsys.clinic.web.page;
 
 import bg.elsys.clinic.domain.Appointment;
 import bg.elsys.clinic.domain.AppointmentStatus;
-import bg.elsys.clinic.domain.Attachment;
 import bg.elsys.clinic.domain.DocumentDraft;
 import bg.elsys.clinic.domain.DocumentType;
-import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.MedicalDocument;
 import bg.elsys.clinic.domain.Patient;
-import bg.elsys.clinic.domain.Prescription;
 import bg.elsys.clinic.domain.Severity;
 import bg.elsys.clinic.domain.Staff;
 import bg.elsys.clinic.domain.Visit;
@@ -24,9 +21,8 @@ import bg.elsys.clinic.service.PatientService;
 import bg.elsys.clinic.service.PrescriptionService;
 import bg.elsys.clinic.service.StaffService;
 import bg.elsys.clinic.service.VisitService;
-import org.springframework.http.ResponseEntity;
 import org.springframework.core.io.Resource;
-import org.springframework.security.access.AccessDeniedException;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -222,11 +218,7 @@ public class DoctorPageController {
                           @RequestParam(required = false) String pulse,
                           @RequestParam(required = false) String systolic,
                           @RequestParam(required = false) String diastolic, RedirectAttributes redirect) {
-        Visit visit = visits.open(id, auth.getName());
-        if (visit.isLocked()) {
-            throw new DomainRuleViolation("Визитата е заключена и не може да се променя");
-        }
-        records.addMeasurement(visit.getAppointment().getPatient().getId(), id,
+        records.addMeasurementInVisit(id, auth.getName(),
                 Inputs.measurement(weightKg, heightCm, temperatureC, pulse, systolic, diastolic));
         redirect.addFlashAttribute("message", "Измерванията са записани.");
         return "redirect:/doctor/visits/" + id;
@@ -281,8 +273,7 @@ public class DoctorPageController {
     @PostMapping("/visits/{id}/lab-orders")
     public String order(Authentication auth, @PathVariable Long id, @RequestParam String testTypeId,
                         RedirectAttributes redirect) {
-        visits.open(id, auth.getName());
-        labs.order(id, Inputs.requiredId(testTypeId, "вид анализ"));
+        labs.order(id, auth.getName(), Inputs.requiredId(testTypeId, "вид анализ"));
         redirect.addFlashAttribute("message", "Анализът е поръчан.");
         return "redirect:/doctor/visits/" + id;
     }
@@ -290,31 +281,24 @@ public class DoctorPageController {
     @PostMapping("/visits/{id}/attachments")
     public String attach(Authentication auth, @PathVariable Long id, @RequestParam MultipartFile file,
                          RedirectAttributes redirect) throws IOException {
-        visits.open(id, auth.getName());
-        attachments.attach(id, file.getOriginalFilename(), file.getBytes());
+        attachments.attach(id, auth.getName(), file.getOriginalFilename(), file.getBytes());
         redirect.addFlashAttribute("message", "Файлът е качен.");
         return "redirect:/doctor/visits/" + id;
     }
 
     @GetMapping("/attachments/{id}")
     public ResponseEntity<Resource> attachment(Authentication auth, @PathVariable Long id) {
-        Attachment attachment = attachments.attachment(id);
-        ownVisit(attachment.getVisit().getAppointment().getDoctor(), auth.getName());
-        return Downloads.file(attachments.file(id), attachment.getFileName(), attachment.getContentType());
+        return Downloads.file(attachments.openForDoctor(id, auth.getName()));
     }
 
     @GetMapping("/documents/{id}/pdf")
     public ResponseEntity<byte[]> documentPdf(Authentication auth, @PathVariable Long id) {
-        MedicalDocument document = documents.get(id);
-        ownVisit(document.getVisit().getAppointment().getDoctor(), auth.getName());
-        return Downloads.pdf(documents.pdf(id), document.getNumber());
+        return Downloads.pdf(documents.pdfForDoctor(id, auth.getName()));
     }
 
     @GetMapping("/prescriptions/{id}/pdf")
     public ResponseEntity<byte[]> prescriptionPdf(Authentication auth, @PathVariable Long id) {
-        Prescription prescription = prescriptions.get(id);
-        ownVisit(prescription.getVisit().getAppointment().getDoctor(), auth.getName());
-        return Downloads.pdf(prescriptions.pdf(id), prescription.getNumber());
+        return Downloads.pdf(prescriptions.pdfForDoctor(id, auth.getName()));
     }
 
     /** A patient's history for the doctor. Opening the file is logged for the patient. */
@@ -326,23 +310,15 @@ public class DoctorPageController {
         model.addAttribute("maskedEgn", patients.maskedEgn(patient));
         profile.fill(model, patient, "/doctor/patients/" + id);
         model.addAttribute("measurements", records.measurementsOf(patient));
-        List<Visit> history = records.historyOf(patient);
-        model.addAttribute("visits", history);
+        model.addAttribute("visits", records.historyOf(patient));
         model.addAttribute("prescriptions", prescriptions.forPatient(patient));
-        model.addAttribute("documents", history.stream()
-                .flatMap(visit -> documents.forVisit(visit).stream()).toList());
+        model.addAttribute("documents", documents.forPatient(patient));
         model.addAttribute("labResults", labs.resultsOf(patient));
         return "doctor/patient";
     }
 
     private Staff me(Authentication auth) {
         return staff.getByUsername(auth.getName());
-    }
-
-    private void ownVisit(Staff doctor, String username) {
-        if (!doctor.getUserAccount().getUsername().equalsIgnoreCase(username)) {
-            throw new AccessDeniedException("Този файл е от преглед на друг лекар");
-        }
     }
 
     private static String at(List<String> values, int index) {

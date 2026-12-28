@@ -86,7 +86,7 @@ class AppointmentChangesTest {
     void movedAppointmentFreesTheOldTimeAndTakesTheNewOne() {
         Appointment appointment = book(patient, 9);
 
-        appointments.reschedule(appointment.getId(), monday.atTime(11, 0), patient.getId());
+        appointments.rescheduleOwn(appointment.getId(), patient.getId(), monday.atTime(11, 0));
 
         assertThat(appointments.get(appointment.getId()).getStartsAt()).isEqualTo(monday.atTime(11, 0));
         assertThat(book(other, 9).getId()).isNotNull();
@@ -98,7 +98,7 @@ class AppointmentChangesTest {
         book(other, 10);
         Appointment appointment = book(patient, 9);
 
-        assertThatThrownBy(() -> appointments.reschedule(appointment.getId(), monday.atTime(10, 10), patient.getId()))
+        assertThatThrownBy(() -> appointments.rescheduleOwn(appointment.getId(), patient.getId(), monday.atTime(10, 10)))
                 .isInstanceOf(DomainRuleViolation.class).hasMessageContaining("Часът е зает");
     }
 
@@ -106,7 +106,7 @@ class AppointmentChangesTest {
     void patientCannotMoveSomeoneElsesAppointment() {
         Appointment appointment = book(patient, 9);
 
-        assertThatThrownBy(() -> appointments.reschedule(appointment.getId(), monday.atTime(11, 0), other.getId()))
+        assertThatThrownBy(() -> appointments.rescheduleOwn(appointment.getId(), other.getId(), monday.atTime(11, 0)))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
@@ -115,9 +115,9 @@ class AppointmentChangesTest {
         Appointment appointment = book(patient, 9);
         visits.start(appointment.getId(), username(doctor));
 
-        assertThatThrownBy(() -> appointments.cancel(appointment.getId(), patient.getId()))
+        assertThatThrownBy(() -> appointments.cancelOwn(appointment.getId(), patient.getId()))
                 .isInstanceOf(DomainRuleViolation.class).hasMessageContaining("започнал");
-        assertThatThrownBy(() -> appointments.reschedule(appointment.getId(), monday.atTime(11, 0), null))
+        assertThatThrownBy(() -> appointments.reschedule(appointment.getId(), monday.atTime(11, 0)))
                 .isInstanceOf(DomainRuleViolation.class).hasMessageContaining("започнал");
     }
 
@@ -135,8 +135,8 @@ class AppointmentChangesTest {
         Appointment second = book(patient, 10);
         waitlist.join(other, doctor.getId(), monday);
 
-        appointments.cancel(first.getId(), patient.getId());
-        appointments.reschedule(second.getId(), monday.plusDays(1).atTime(9, 0), patient.getId());
+        appointments.cancelOwn(first.getId(), patient.getId());
+        appointments.rescheduleOwn(second.getId(), patient.getId(), monday.plusDays(1).atTime(9, 0));
 
         assertThat(messagesOf(other)).filteredOn(message -> message.contains("Освободи се час")).hasSize(1);
         assertThat(waitlist.entriesOf(other)).allMatch(entry -> entry.isNotified());
@@ -147,7 +147,7 @@ class AppointmentChangesTest {
         Appointment appointment = book(patient, 9);
         waitlist.join(other, doctor.getId(), monday);
 
-        appointments.reschedule(appointment.getId(), monday.plusDays(1).atTime(9, 0), patient.getId());
+        appointments.rescheduleOwn(appointment.getId(), patient.getId(), monday.plusDays(1).atTime(9, 0));
 
         assertThat(messagesOf(other)).anyMatch(message -> message.contains("Освободи се час"));
     }
@@ -157,7 +157,7 @@ class AppointmentChangesTest {
         Appointment appointment = book(patient, 9);
         waitlist.join(other, doctor.getId(), monday.plusDays(1));
 
-        appointments.cancel(appointment.getId(), patient.getId());
+        appointments.cancelOwn(appointment.getId(), patient.getId());
 
         assertThat(messagesOf(other)).isEmpty();
         assertThatThrownBy(() -> waitlist.join(other, doctor.getId(), monday.plusDays(1)))
@@ -168,7 +168,7 @@ class AppointmentChangesTest {
     void reminderIsSentTheEveningBeforeAndOnlyOnce() {
         book(patient, 9);
         Appointment cancelled = book(other, 10);
-        appointments.cancel(cancelled.getId(), other.getId());
+        appointments.cancelOwn(cancelled.getId(), other.getId());
         ReminderService evening = remindersAt(monday.minusDays(1).atTime(18, 0));
 
         evening.remindDue();
@@ -194,7 +194,7 @@ class AppointmentChangesTest {
         Appointment appointment = book(patient, 9);
         remindersAt(monday.minusDays(1).atTime(18, 0)).remindDue();
 
-        appointments.reschedule(appointment.getId(), monday.plusDays(2).atTime(9, 0), patient.getId());
+        appointments.rescheduleOwn(appointment.getId(), patient.getId(), monday.plusDays(2).atTime(9, 0));
 
         assertThat(remindersAt(monday.plusDays(1).atTime(18, 0)).remindFor(monday.plusDays(2))).isPositive();
     }
@@ -231,7 +231,7 @@ class AppointmentChangesTest {
     @Test
     void patientIsToldThatALabResultIsReadyWithoutTheValue() {
         Visit visit = visits.start(book(patient, 9).getId(), username(doctor));
-        var order = labs.order(visit.getId(), catalog.labTests().get(0).getId());
+        var order = labs.order(visit.getId(), doctor.getUserAccount().getUsername(), catalog.labTests().get(0).getId());
 
         labs.enterResult(order.getId(), new BigDecimal("987.6"));
 
@@ -247,7 +247,7 @@ class AppointmentChangesTest {
         var second = prescribe(visit, "Ибупрофен");
 
         assertThat(second.warnings()).anyMatch(warning -> warning.contains("Взаимодействие"));
-        assertThat(new String(prescriptions.pdf(second.prescription().getId()), 0, 4,
+        assertThat(new String(prescriptions.pdfForPatient(second.prescription().getId(), patient.getId()).content(), 0, 4,
                 StandardCharsets.US_ASCII)).isEqualTo("%PDF");
     }
 

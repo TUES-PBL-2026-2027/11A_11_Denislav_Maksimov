@@ -2,6 +2,7 @@ package bg.elsys.clinic.service;
 
 import bg.elsys.clinic.domain.AuditAction;
 import bg.elsys.clinic.domain.AuditLogEntry;
+import bg.elsys.clinic.domain.Patient;
 import bg.elsys.clinic.repository.AuditLogRepository;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -38,6 +39,15 @@ public class AuditService {
     @Transactional(readOnly = true)
     public List<AuditLogEntry> entriesForPatient(Long patientId) {
         return auditLog.findByPatientIdOrderByOccurredAtDesc(patientId);
+    }
+
+    /** Everyone except the patient who read or changed the patient's data, newest first. */
+    @Transactional(readOnly = true)
+    public List<AuditLogEntry> entriesByOthers(Patient patient) {
+        String own = patient.getUserAccount().getUsername();
+        return entriesForPatient(patient.getId()).stream()
+                .filter(entry -> !own.equals(entry.getUsername()))
+                .toList();
     }
 
     /** Who created and changed one record, oldest first. Plain reads are left out. */

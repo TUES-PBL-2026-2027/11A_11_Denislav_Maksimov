@@ -99,7 +99,7 @@ public class NursePageController {
                           @RequestParam(required = false) String pulse,
                           @RequestParam(required = false) String systolic,
                           @RequestParam(required = false) String diastolic, RedirectAttributes redirect) {
-        records.addMeasurement(id, null,
+        records.addMeasurement(id,
                 Inputs.measurement(weightKg, heightCm, temperatureC, pulse, systolic, diastolic));
         redirect.addFlashAttribute("message", "Измерванията са записани.");
         return "redirect:/nurse/patients/" + id;

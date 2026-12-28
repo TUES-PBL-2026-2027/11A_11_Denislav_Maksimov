@@ -45,7 +45,7 @@ public class CashierPageController {
 
     @GetMapping("/invoices/{id}/pdf")
     public ResponseEntity<byte[]> invoicePdf(@PathVariable Long id) {
-        return Downloads.pdf(billing.pdf(id), billing.get(id).getNumber());
+        return Downloads.pdf(billing.pdf(id));
     }
 
     @PostMapping("/visits/{id}/invoice")

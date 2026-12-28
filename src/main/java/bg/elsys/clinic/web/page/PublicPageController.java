@@ -1,5 +1,6 @@
 package bg.elsys.clinic.web.page;
 
+import bg.elsys.clinic.domain.UserAccount;
 import bg.elsys.clinic.service.DocumentVerificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
@@ -30,7 +31,8 @@ public class PublicPageController {
                         @RequestParam(required = false) String expired,
                         Model model) {
         if (error != null) {
-            model.addAttribute("error", "Грешно потребителско име или парола, или акаунтът е заключен за 15 минути.");
+            model.addAttribute("error", "Грешно потребителско име или парола, или акаунтът е заключен за "
+                    + UserAccount.LOCK_DURATION.toMinutes() + " минути.");
         }
         if (expired != null) {
             model.addAttribute("error", "Сесията е прекратена. Влезте отново или се обърнете към администратора.");

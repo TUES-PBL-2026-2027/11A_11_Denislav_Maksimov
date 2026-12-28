@@ -131,7 +131,7 @@ public class BillingService {
 
     /** The invoice as a printed form. */
     @Transactional
-    public byte[] pdf(Long invoiceId) {
+    public PrintedFile pdf(Long invoiceId) {
         Invoice invoice = get(invoiceId);
         Patient patient = invoice.getVisit().getAppointment().getPatient();
         audit.record(AuditAction.READ, "Invoice", invoiceId, patient.getId());
@@ -151,11 +151,11 @@ public class BillingService {
         lines.add("Общо: " + invoice.getTotal());
         lines.add("Плаща НЗОК: " + invoice.getNhifPart());
         lines.add("Плаща пациентът: " + invoice.getPatientPart());
-        return renderer.render(new PrintedForm(invoice.isStorno() ? "Сторно фактура" : "Фактура", lines));
+        String title = invoice.isStorno() ? "Сторно фактура" : "Фактура";
+        return new PrintedFile(invoice.getNumber(), renderer.render(new PrintedForm(title, lines)));
     }
 
-    @Transactional(readOnly = true)
-    public Invoice get(Long invoiceId) {
+    private Invoice get(Long invoiceId) {
         return invoices.findById(invoiceId)
                 .orElseThrow(() -> new DomainRuleViolation("Фактурата не е намерена"));
     }

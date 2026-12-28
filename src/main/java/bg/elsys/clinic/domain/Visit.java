@@ -68,7 +68,8 @@ public class Visit extends BaseEntity {
         return lockedAt != null;
     }
 
-    private void requireOpen() {
+    /** Refuses a change of a closed visit, or of anything that belongs to it. */
+    public void requireOpen() {
         if (isLocked()) {
             throw new DomainRuleViolation("Визитата е заключена и не може да се променя");
         }

@@ -112,7 +112,7 @@ public class StaffService {
     @Transactional
     public Unavailability addUnavailability(Long staffId, LocalDateTime start, LocalDateTime end, String reason) {
         Staff employee = get(staffId);
-        if (!appointments.findActiveOverlapping(employee, start, end, 0L).isEmpty()) {
+        if (!appointments.findActiveOverlapping(employee, start, end, AppointmentRepository.NO_APPOINTMENT).isEmpty()) {
             throw new DomainRuleViolation("В този период има записани часове. Пренасрочете ги първо.");
         }
         return unavailability.save(new Unavailability(employee, start, end, reason));

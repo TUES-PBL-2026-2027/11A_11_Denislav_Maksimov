@@ -15,7 +15,6 @@ import bg.elsys.clinic.repository.DocumentNumbers;
 import bg.elsys.clinic.repository.DrugInteractionRepository;
 import bg.elsys.clinic.repository.MedicineRepository;
 import bg.elsys.clinic.repository.PrescriptionRepository;
-import bg.elsys.clinic.repository.VisitRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,25 +44,23 @@ public class PrescriptionService {
     private final PrescriptionRepository prescriptions;
     private final MedicineRepository medicines;
     private final DrugInteractionRepository interactions;
-    private final VisitRepository visits;
     private final DocumentNumbers numbers;
     private final PatientService patients;
-    private final StaffService staff;
+    private final VisitAccess access;
     private final DocumentRenderer renderer;
     private final AuditService audit;
     private final Clock clock;
 
     public PrescriptionService(PrescriptionRepository prescriptions, MedicineRepository medicines,
-                               DrugInteractionRepository interactions, VisitRepository visits,
-                               DocumentNumbers numbers, PatientService patients, StaffService staff,
+                               DrugInteractionRepository interactions,
+                               DocumentNumbers numbers, PatientService patients, VisitAccess access,
                                DocumentRenderer renderer, AuditService audit, Clock clock) {
         this.prescriptions = prescriptions;
         this.medicines = medicines;
         this.interactions = interactions;
-        this.visits = visits;
         this.numbers = numbers;
         this.patients = patients;
-        this.staff = staff;
+        this.access = access;
         this.renderer = renderer;
         this.audit = audit;
         this.clock = clock;
@@ -71,14 +68,7 @@ public class PrescriptionService {
 
     @Transactional
     public Result issue(Long visitId, String doctorUsername, List<ItemRequest> items) {
-        Visit visit = visits.findById(visitId)
-                .orElseThrow(() -> new DomainRuleViolation("Визитата не е намерена"));
-        if (!visit.getAppointment().getDoctor().getId().equals(staff.getByUsername(doctorUsername).getId())) {
-            throw new DomainRuleViolation("Рецептата може да се издаде само от лекаря на визитата");
-        }
-        if (visit.isLocked()) {
-            throw new DomainRuleViolation("Визитата е заключена; рецепта не може да се издаде");
-        }
+        Visit visit = access.openOfDoctor(visitId, doctorUsername);
         if (items == null || items.isEmpty()) {
             throw new DomainRuleViolation("Добавете поне едно лекарство");
         }
@@ -160,18 +150,30 @@ public class PrescriptionService {
         return prescriptions.findByPatient(patient);
     }
 
-    @Transactional(readOnly = true)
-    public Prescription get(Long prescriptionId) {
+    private Prescription get(Long prescriptionId) {
         return prescriptions.findById(prescriptionId)
                 .orElseThrow(() -> new DomainRuleViolation("Рецептата не е намерена"));
     }
 
-    /** The printed prescription. The caller must already have checked who may see it. */
+    /** The PDF for the doctor who issued it. Printing is logged for the patient. */
     @Transactional
-    public byte[] pdf(Long prescriptionId) {
+    public PrintedFile pdfForDoctor(Long prescriptionId, String doctorUsername) {
         Prescription prescription = get(prescriptionId);
+        access.requireDoctor(prescription.getVisit().getAppointment(), doctorUsername);
+        return print(prescription);
+    }
+
+    /** The PDF for the patient it was issued to. */
+    @Transactional
+    public PrintedFile pdfForPatient(Long prescriptionId, Long patientId) {
+        Prescription prescription = get(prescriptionId);
+        access.requirePatient(prescription.getVisit().getAppointment(), patientId);
+        return print(prescription);
+    }
+
+    private PrintedFile print(Prescription prescription) {
         Appointment appointment = prescription.getVisit().getAppointment();
-        audit.record(AuditAction.READ, "Prescription", prescriptionId, appointment.getPatient().getId());
+        audit.record(AuditAction.READ, "Prescription", prescription.getId(), appointment.getPatient().getId());
         List<String> lines = new ArrayList<>();
         lines.add("Номер: " + prescription.getNumber());
         lines.add("Издадена на: " + prescription.getIssuedOn().format(DateFormats.DATE));
@@ -188,7 +190,7 @@ public class PrescriptionService {
         lines.add("");
         lines.add("");
         lines.add("Подпис на лекаря: ____________________");
-        return renderer.render(new PrintedForm("Рецепта", lines));
+        return new PrintedFile(prescription.getNumber(), renderer.render(new PrintedForm("Рецепта", lines)));
     }
 
     private static String times(int count) {

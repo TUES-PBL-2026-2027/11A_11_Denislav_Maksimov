@@ -1,11 +1,11 @@
 package bg.elsys.clinic.service;
 
+import bg.elsys.clinic.domain.Appointment;
 import bg.elsys.clinic.domain.Attachment;
 import bg.elsys.clinic.domain.AuditAction;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.Visit;
 import bg.elsys.clinic.repository.AttachmentRepository;
-import bg.elsys.clinic.repository.VisitRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,36 +24,37 @@ import java.util.List;
 @Service
 public class AttachmentService {
 
-    public static final long MAX_BYTES = 5L * 1024 * 1024;
+    /** A file on the disk, with the name and the type to send it with. */
+    public record StoredFile(Path path, String fileName, String contentType) {
+    }
+
+    public static final int MAX_MEGABYTES = 5;
+    static final long MAX_BYTES = MAX_MEGABYTES * 1024L * 1024;
     private static final int MAX_NAME = 200;
 
     private final AttachmentRepository attachments;
-    private final VisitRepository visits;
+    private final VisitAccess access;
     private final FileStorage files;
     private final AuditService audit;
     private final Clock clock;
 
-    public AttachmentService(AttachmentRepository attachments, VisitRepository visits, FileStorage files,
+    public AttachmentService(AttachmentRepository attachments, VisitAccess access, FileStorage files,
                              AuditService audit, Clock clock) {
         this.attachments = attachments;
-        this.visits = visits;
+        this.access = access;
         this.files = files;
         this.audit = audit;
         this.clock = clock;
     }
 
     @Transactional
-    public Attachment attach(Long visitId, String originalName, byte[] content) {
-        Visit visit = visits.findById(visitId)
-                .orElseThrow(() -> new DomainRuleViolation("Визитата не е намерена"));
-        if (visit.isLocked()) {
-            throw new DomainRuleViolation("Визитата е заключена; файлове не може да се добавят");
-        }
+    public Attachment attach(Long visitId, String doctorUsername, String originalName, byte[] content) {
+        Visit visit = access.openOfDoctor(visitId, doctorUsername);
         if (content == null || content.length == 0) {
             throw new DomainRuleViolation("Файлът е празен");
         }
         if (content.length > MAX_BYTES) {
-            throw new DomainRuleViolation("Файлът е по-голям от 5 MB");
+            throw new DomainRuleViolation("Файлът е по-голям от " + MAX_MEGABYTES + " MB");
         }
         String contentType = sniff(content);
         if (contentType == null) {
@@ -76,20 +77,16 @@ public class AttachmentService {
         return attachments.findByVisitOrderByUploadedAtAsc(visit);
     }
 
-    @Transactional(readOnly = true)
-    public Attachment attachment(Long attachmentId) {
-        return attachments.findById(attachmentId)
-                .orElseThrow(() -> new DomainRuleViolation("Файлът не е намерен"));
-    }
-
-    /** Where the file is on disk. Reading it is logged for the patient. */
+    /** The file for the doctor of the visit. Reading it is logged for the patient. */
     @Transactional
-    public Path file(Long attachmentId) {
+    public StoredFile openForDoctor(Long attachmentId, String doctorUsername) {
         Attachment attachment = attachments.findById(attachmentId)
                 .orElseThrow(() -> new DomainRuleViolation("Файлът не е намерен"));
-        audit.record(AuditAction.READ, "Attachment", attachmentId,
-                attachment.getVisit().getAppointment().getPatient().getId());
-        return files.resolve(attachment.getStoredName());
+        Appointment appointment = attachment.getVisit().getAppointment();
+        access.requireDoctor(appointment, doctorUsername);
+        audit.record(AuditAction.READ, "Attachment", attachmentId, appointment.getPatient().getId());
+        return new StoredFile(files.resolve(attachment.getStoredName()), attachment.getFileName(),
+                attachment.getContentType());
     }
 
     /** The original name without folders or control characters, shortened to a safe length. */

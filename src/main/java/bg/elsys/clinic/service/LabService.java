@@ -38,28 +38,27 @@ public class LabService {
     private final LabResultRepository results;
     private final LabTestTypeRepository testTypes;
     private final VisitRepository visits;
+    private final VisitAccess access;
     private final ApplicationEventPublisher events;
     private final AuditService audit;
     private final Clock clock;
 
     public LabService(LabOrderRepository orders, LabResultRepository results, LabTestTypeRepository testTypes,
-                      VisitRepository visits, ApplicationEventPublisher events, AuditService audit, Clock clock) {
+                      VisitRepository visits, VisitAccess access, ApplicationEventPublisher events,
+                      AuditService audit, Clock clock) {
         this.orders = orders;
         this.results = results;
         this.testTypes = testTypes;
         this.visits = visits;
+        this.access = access;
         this.events = events;
         this.audit = audit;
         this.clock = clock;
     }
 
     @Transactional
-    public LabOrder order(Long visitId, Long testTypeId) {
-        Visit visit = visits.findById(visitId)
-                .orElseThrow(() -> new DomainRuleViolation("Визитата не е намерена"));
-        if (visit.isLocked()) {
-            throw new DomainRuleViolation("Визитата е заключена; анализ не може да се поръча");
-        }
+    public LabOrder order(Long visitId, String doctorUsername, Long testTypeId) {
+        Visit visit = access.openOfDoctor(visitId, doctorUsername);
         LabTestType testType = testTypes.findById(testTypeId)
                 .orElseThrow(() -> new DomainRuleViolation("Видът анализ не е намерен"));
         LabOrder saved = orders.save(new LabOrder(visit, testType, LocalDateTime.now(clock)));

@@ -1,12 +1,7 @@
 package bg.elsys.clinic.web.page;
 
-import bg.elsys.clinic.domain.AuditLogEntry;
-import bg.elsys.clinic.domain.MedicalDocument;
 import bg.elsys.clinic.domain.Patient;
-import bg.elsys.clinic.domain.Prescription;
 import bg.elsys.clinic.domain.UserAccount;
-import bg.elsys.clinic.domain.Visit;
-import bg.elsys.clinic.service.AccountService;
 import bg.elsys.clinic.service.AppointmentService;
 import bg.elsys.clinic.service.AuditService;
 import bg.elsys.clinic.service.DocumentService;
@@ -17,7 +12,6 @@ import bg.elsys.clinic.service.PatientService;
 import bg.elsys.clinic.service.PrescriptionService;
 import bg.elsys.clinic.service.WaitlistService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -28,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.util.List;
 import java.util.stream.Collectors;
 
 /** The patient's own pages: appointments, visits, prescriptions, documents, lab results and who has read the card. */
@@ -37,7 +30,6 @@ import java.util.stream.Collectors;
 public class PatientPageController {
 
     private final PatientService patients;
-    private final AccountService accounts;
     private final AppointmentService appointments;
     private final BookingForm booking;
     private final WaitlistService waitlist;
@@ -48,12 +40,11 @@ public class PatientPageController {
     private final NotificationService notifications;
     private final AuditService audit;
 
-    PatientPageController(PatientService patients, AccountService accounts, AppointmentService appointments,
+    PatientPageController(PatientService patients, AppointmentService appointments,
                                  BookingForm booking, WaitlistService waitlist, PrescriptionService prescriptions,
                                  MedicalRecordService records, DocumentService documents, LabService labs,
                                  NotificationService notifications, AuditService audit) {
         this.patients = patients;
-        this.accounts = accounts;
         this.appointments = appointments;
         this.booking = booking;
         this.waitlist = waitlist;
@@ -76,10 +67,8 @@ public class PatientPageController {
         model.addAttribute("appointments", appointments.forPatient(patient));
         model.addAttribute("notifications", notifications.inbox(account));
         model.addAttribute("unread", notifications.unreadCount(account));
-        List<Visit> visits = records.historyOf(patient);
-        model.addAttribute("visits", visits);
-        model.addAttribute("documents", visits.stream()
-                .flatMap(visit -> documents.forVisit(visit).stream()).toList());
+        model.addAttribute("visits", records.historyOf(patient));
+        model.addAttribute("documents", documents.forPatient(patient));
         model.addAttribute("labs", labs.resultsOf(patient));
         model.addAttribute("prescriptions", prescriptions.forPatient(patient).stream()
                 .collect(Collectors.groupingBy(prescription -> prescription.getVisit().getId())));
@@ -116,15 +105,14 @@ public class PatientPageController {
     @PostMapping("/appointments/{id}/reschedule")
     public String reschedule(Authentication auth, @PathVariable Long id, @RequestParam String startsAt,
                              RedirectAttributes redirect) {
-        appointments.reschedule(id, Inputs.requiredDateTime(startsAt, "час"), me(auth).getId());
+        appointments.rescheduleOwn(id, me(auth).getId(), Inputs.requiredDateTime(startsAt, "час"));
         redirect.addFlashAttribute("message", "Часът е пренасрочен.");
         return "redirect:/patient";
     }
 
     @PostMapping("/appointments/{id}/cancel")
     public String cancel(Authentication auth, @PathVariable Long id, RedirectAttributes redirect) {
-        Patient patient = me(auth);
-        appointments.cancel(id, patient.getId());
+        appointments.cancelOwn(id, me(auth).getId());
         redirect.addFlashAttribute("message", "Часът е отменен.");
         return "redirect:/patient";
     }
@@ -141,34 +129,20 @@ public class PatientPageController {
 
     @GetMapping("/documents/{id}/pdf")
     public ResponseEntity<byte[]> documentPdf(Authentication auth, @PathVariable Long id) {
-        Patient patient = me(auth);
-        MedicalDocument document = documents.get(id);
-        if (!document.getVisit().getAppointment().getPatient().getId().equals(patient.getId())) {
-            throw new AccessDeniedException("Документът не е ваш");
-        }
-        return Downloads.pdf(documents.pdf(id), document.getNumber());
+        return Downloads.pdf(documents.pdfForPatient(id, me(auth).getId()));
     }
 
     @GetMapping("/prescriptions/{id}/pdf")
     public ResponseEntity<byte[]> prescriptionPdf(Authentication auth, @PathVariable Long id) {
-        Patient patient = me(auth);
-        Prescription prescription = prescriptions.get(id);
-        if (!prescription.getVisit().getAppointment().getPatient().getId().equals(patient.getId())) {
-            throw new AccessDeniedException("Рецептата не е ваша");
-        }
-        return Downloads.pdf(prescriptions.pdf(id), prescription.getNumber());
+        return Downloads.pdf(prescriptions.pdfForPatient(id, me(auth).getId()));
     }
 
-    /** Who has read the card. Reads by the patient's own account are left out, to show other people only. */
+    /** Who else has read the card. */
     @GetMapping("/access-log")
     public String accessLog(Authentication auth, Model model) {
         Patient patient = me(auth);
-        String own = patient.getUserAccount().getUsername();
-        List<AuditLogEntry> entries = audit.entriesForPatient(patient.getId()).stream()
-                .filter(entry -> !own.equals(entry.getUsername()))
-                .toList();
         model.addAttribute("patient", patient);
-        model.addAttribute("entries", entries);
+        model.addAttribute("entries", audit.entriesByOthers(patient));
         return "access-log";
     }
 
@@ -179,8 +153,6 @@ public class PatientPageController {
     }
 
     private Patient me(Authentication auth) {
-        UserAccount account = accounts.findByUsername(auth.getName())
-                .orElseThrow(() -> new AccessDeniedException("Няма такъв акаунт"));
-        return patients.patientOf(account);
+        return patients.getByUsername(auth.getName());
     }
 }

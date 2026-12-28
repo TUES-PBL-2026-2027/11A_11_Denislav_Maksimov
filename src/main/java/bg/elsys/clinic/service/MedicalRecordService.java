@@ -1,7 +1,6 @@
 package bg.elsys.clinic.service;
 
 import bg.elsys.clinic.domain.AuditAction;
-import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.Measurement;
 import bg.elsys.clinic.domain.Patient;
 import bg.elsys.clinic.domain.Visit;
@@ -29,34 +28,38 @@ public class MedicalRecordService {
     private final MeasurementRepository measurements;
     private final VisitRepository visits;
     private final PatientService patients;
+    private final VisitAccess access;
     private final AuditService audit;
     private final Clock clock;
 
     public MedicalRecordService(MeasurementRepository measurements, VisitRepository visits,
-                                PatientService patients, AuditService audit, Clock clock) {
+                                PatientService patients, VisitAccess access, AuditService audit, Clock clock) {
         this.measurements = measurements;
         this.visits = visits;
         this.patients = patients;
+        this.access = access;
         this.audit = audit;
         this.clock = clock;
     }
 
-    /** Records measurements for a patient, optionally linked to one of their visits. */
+    /** Records measurements outside a visit, for example when the nurse sees the patient first. */
     @Transactional
-    public Measurement addMeasurement(Long patientId, Long visitId, MeasurementValues values) {
-        Patient patient = patients.getPatient(patientId);
-        Visit visit = null;
-        if (visitId != null) {
-            visit = visits.findById(visitId)
-                    .orElseThrow(() -> new DomainRuleViolation("Визитата не е намерена"));
-            if (!visit.getAppointment().getPatient().getId().equals(patientId)) {
-                throw new DomainRuleViolation("Визитата е на друг пациент");
-            }
-        }
+    public Measurement addMeasurement(Long patientId, MeasurementValues values) {
+        return save(patients.getPatient(patientId), null, values);
+    }
+
+    /** Records measurements during a visit that is not closed yet. */
+    @Transactional
+    public Measurement addMeasurementInVisit(Long visitId, String doctorUsername, MeasurementValues values) {
+        Visit visit = access.openOfDoctor(visitId, doctorUsername);
+        return save(visit.getAppointment().getPatient(), visit, values);
+    }
+
+    private Measurement save(Patient patient, Visit visit, MeasurementValues values) {
         Measurement saved = measurements.save(new Measurement(patient, visit, LocalDateTime.now(clock),
                 values.weightKg(), values.heightCm(), values.temperatureC(), values.pulse(),
                 values.systolic(), values.diastolic()));
-        audit.record(AuditAction.CREATE, "Measurement", saved.getId(), patientId);
+        audit.record(AuditAction.CREATE, "Measurement", saved.getId(), patient.getId());
         return saved;
     }
 

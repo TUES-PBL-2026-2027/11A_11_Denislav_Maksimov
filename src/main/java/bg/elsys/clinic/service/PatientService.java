@@ -108,8 +108,9 @@ public class PatientService {
     }
 
     @Transactional(readOnly = true)
-    public Patient patientOf(UserAccount account) {
-        return patients.findByUserAccount(account)
+    public Patient getByUsername(String username) {
+        return accounts.findByUsername(username)
+                .flatMap(patients::findByUserAccount)
                 .orElseThrow(() -> new DomainRuleViolation("Към този акаунт няма пациентски картон"));
     }
 

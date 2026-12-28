@@ -1,6 +1,7 @@
 package bg.elsys.clinic.service;
 
 import bg.elsys.clinic.domain.Appointment;
+import bg.elsys.clinic.domain.AppointmentStatus;
 import bg.elsys.clinic.domain.DateFormats;
 import bg.elsys.clinic.repository.AppointmentRepository;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -47,11 +48,12 @@ public class ReminderService {
     @Transactional
     public int remindFor(LocalDate day) {
         LocalDateTime now = LocalDateTime.now(clock);
-        List<Appointment> due = appointments.findByStartsAtBetween(day.atStartOfDay(), day.plusDays(1).atStartOfDay());
+        List<Appointment> due = appointments.findWithStatusBetween(AppointmentStatus.ACTIVE,
+                day.atStartOfDay(), day.plusDays(1).atStartOfDay());
         int sent = 0;
         for (Appointment appointment : due) {
             var account = appointment.getPatient().getUserAccount();
-            if (!appointment.getStatus().isActive() || account == null || appointment.isReminded()
+            if (account == null || appointment.isReminded()
                     || !appointment.getStartsAt().isAfter(now)) {
                 continue;
             }

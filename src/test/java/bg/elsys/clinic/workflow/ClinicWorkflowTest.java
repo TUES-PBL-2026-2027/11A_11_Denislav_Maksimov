@@ -110,7 +110,7 @@ class ClinicWorkflowTest {
         Long serviceId = serviceId("GP-CONS");
 
         Appointment booked = appointments.book(first.getId(), doctor.getId(), serviceId, monday9);
-        appointments.cancel(booked.getId(), first.getId());
+        appointments.cancelOwn(booked.getId(), first.getId());
 
         Appointment again = appointments.book(second.getId(), doctor.getId(), serviceId, monday9);
         assertThat(again.getStatus()).isEqualTo(AppointmentStatus.BOOKED);
@@ -164,7 +164,7 @@ class ClinicWorkflowTest {
         assertThat(billing.visitsWithoutInvoice()).anyMatch(v -> v.getId().equals(visit.getId()));
 
         // the PDF is a real PDF file
-        assertThat(new String(documents.pdf(leave.getId()), 0, 4, StandardCharsets.US_ASCII))
+        assertThat(new String(documents.pdfForPatient(leave.getId(), patient.getId()).content(), 0, 4, StandardCharsets.US_ASCII))
                 .isEqualTo("%PDF");
     }
 
@@ -190,7 +190,7 @@ class ClinicWorkflowTest {
         Visit visit = visits.start(appointment.getId(), doctorUsername(doctor));
 
         LabTestType glucose = labTestId("GLU");
-        LabOrder order = labs.order(visit.getId(), glucose.getId());
+        LabOrder order = labs.order(visit.getId(), doctorUsername(doctor), glucose.getId());
         labs.startTesting(order.getId());
         LabResult result = labs.enterResult(order.getId(), new BigDecimal("7.200"));
 

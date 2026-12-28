@@ -99,8 +99,8 @@ public class ReportService {
     @Transactional(readOnly = true)
     public Report workload(LocalDate from, LocalDate to) {
         requirePeriod(from, to);
-        Map<Long, List<Appointment>> booked = appointments.findByStatusInAndStartsAtBetween(TAKES_TIME,
-                        from.atStartOfDay(), to.plusDays(1).atStartOfDay().minusNanos(1000)).stream()
+        Map<Long, List<Appointment>> booked = appointments.findWithStatusBetween(TAKES_TIME,
+                        from.atStartOfDay(), to.plusDays(1).atStartOfDay()).stream()
                 .collect(Collectors.groupingBy(a -> a.getDoctor().getId()));
         List<List<String>> rows = new ArrayList<>();
         for (Staff doctor : staff.findActiveByRole(Role.DOCTOR)) {

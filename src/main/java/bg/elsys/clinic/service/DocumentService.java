@@ -7,11 +7,10 @@ import bg.elsys.clinic.domain.DocumentHeader;
 import bg.elsys.clinic.domain.DocumentType;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.MedicalDocument;
+import bg.elsys.clinic.domain.Patient;
 import bg.elsys.clinic.domain.Visit;
 import bg.elsys.clinic.repository.DocumentNumbers;
 import bg.elsys.clinic.repository.MedicalDocumentRepository;
-import bg.elsys.clinic.repository.VisitRepository;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,22 +32,20 @@ public class DocumentService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final MedicalDocumentRepository documents;
-    private final VisitRepository visits;
     private final DocumentNumbers numbers;
     private final DocumentRenderer renderer;
-    private final StaffService staff;
+    private final VisitAccess access;
     private final AuditService audit;
     private final ClinicProperties properties;
     private final Clock clock;
 
-    public DocumentService(MedicalDocumentRepository documents, VisitRepository visits, DocumentNumbers numbers,
-                           DocumentRenderer renderer, StaffService staff, AuditService audit,
+    public DocumentService(MedicalDocumentRepository documents, DocumentNumbers numbers,
+                           DocumentRenderer renderer, VisitAccess access, AuditService audit,
                            ClinicProperties properties, Clock clock) {
         this.documents = documents;
-        this.visits = visits;
         this.numbers = numbers;
         this.renderer = renderer;
-        this.staff = staff;
+        this.access = access;
         this.audit = audit;
         this.properties = properties;
         this.clock = clock;
@@ -56,11 +53,7 @@ public class DocumentService {
 
     @Transactional
     public MedicalDocument issue(Long visitId, String doctorUsername, DocumentType type, DocumentDraft draft) {
-        Visit visit = visits.findById(visitId)
-                .orElseThrow(() -> new DomainRuleViolation("Визитата не е намерена"));
-        if (!visit.getAppointment().getDoctor().getId().equals(staff.getByUsername(doctorUsername).getId())) {
-            throw new AccessDeniedException("Документ може да издаде само лекарят на визитата");
-        }
+        Visit visit = access.ofDoctor(visitId, doctorUsername);
         if (!visit.isLocked()) {
             throw new DomainRuleViolation("Документът се издава след приключване на визитата");
         }
@@ -72,17 +65,29 @@ public class DocumentService {
         return saved;
     }
 
-    /** The PDF of a document. The caller must already have checked who may see the patient's file. */
+    /** The PDF for the doctor who issued it. Printing is logged for the patient. */
     @Transactional
-    public byte[] pdf(Long documentId) {
+    public PrintedFile pdfForDoctor(Long documentId, String doctorUsername) {
         MedicalDocument document = get(documentId);
-        audit.record(AuditAction.READ, "MedicalDocument", documentId,
-                document.getVisit().getAppointment().getPatient().getId());
-        return renderer.render(document, verificationUri(document));
+        access.requireDoctor(document.getVisit().getAppointment(), doctorUsername);
+        return print(document);
     }
 
-    @Transactional(readOnly = true)
-    public MedicalDocument get(Long documentId) {
+    /** The PDF for the patient it was issued to. */
+    @Transactional
+    public PrintedFile pdfForPatient(Long documentId, Long patientId) {
+        MedicalDocument document = get(documentId);
+        access.requirePatient(document.getVisit().getAppointment(), patientId);
+        return print(document);
+    }
+
+    private PrintedFile print(MedicalDocument document) {
+        audit.record(AuditAction.READ, "MedicalDocument", document.getId(),
+                document.getVisit().getAppointment().getPatient().getId());
+        return new PrintedFile(document.getNumber(), renderer.render(document, verificationUri(document)));
+    }
+
+    private MedicalDocument get(Long documentId) {
         return documents.findById(documentId)
                 .orElseThrow(() -> new DomainRuleViolation("Документът не е намерен"));
     }
@@ -92,7 +97,13 @@ public class DocumentService {
         return documents.findByVisitOrderByIssuedAtAsc(visit);
     }
 
-    URI verificationUri(MedicalDocument document) {
+    /** All documents of a patient; those of the newest visit are first. */
+    @Transactional(readOnly = true)
+    public List<MedicalDocument> forPatient(Patient patient) {
+        return documents.findByPatient(patient);
+    }
+
+    private URI verificationUri(MedicalDocument document) {
         return URI.create(properties.verificationBaseUrl() + "/" + document.getVerificationCode());
     }
 
