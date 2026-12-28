@@ -100,12 +100,6 @@ final class Inputs {
         return Money.ofEuros(price.toPlainString());
     }
 
-    static MedicalRecordService.MeasurementValues measurement(String weightKg, String heightCm, String temperatureC,
-                                                              String pulse, String systolic, String diastolic) {
-        return new MedicalRecordService.MeasurementValues(optionalDecimal(weightKg), optionalInt(heightCm),
-                optionalDecimal(temperatureC), optionalInt(pulse), optionalInt(systolic), optionalInt(diastolic));
-    }
-
     static LocalDate optionalDate(String value) {
         String trimmed = text(value);
         if (trimmed.isEmpty()) {
@@ -116,6 +110,11 @@ final class Inputs {
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("Невалидна дата: " + trimmed);
         }
+    }
+
+    static LocalDate dateOr(String value, LocalDate fallback) {
+        LocalDate date = optionalDate(value);
+        return date != null ? date : fallback;
     }
 
     static LocalDate requiredDate(String value, String what) {

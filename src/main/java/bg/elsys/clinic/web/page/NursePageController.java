@@ -36,10 +36,7 @@ public class NursePageController {
 
     @GetMapping({"", "/"})
     public String home(@RequestParam(required = false) String q, Model model) {
-        if (q != null && !q.isBlank()) {
-            model.addAttribute("q", q.trim());
-            model.addAttribute("results", patients.search(q.trim()));
-        }
+        search.fill(model, q);
         model.addAttribute("pending", labs.pendingOrders());
         return "nurse/home";
     }
@@ -59,48 +56,9 @@ public class NursePageController {
         return search.search(q, "/nurse", "/nurse/patients/", redirect);
     }
 
-    @PostMapping("/patients/{id}/allergies")
-    public String addAllergy(@PathVariable Long id, @RequestParam String substance, @RequestParam Severity severity,
-                             RedirectAttributes redirect) {
-        profile.addAllergy(id, substance, severity, redirect);
-        return "redirect:/nurse/patients/" + id;
-    }
-
-    @PostMapping("/patients/{id}/conditions")
-    public String addCondition(@PathVariable Long id, @RequestParam String name,
-                               @RequestParam(required = false) String sinceYear, RedirectAttributes redirect) {
-        profile.addCondition(id, name, sinceYear, redirect);
-        return "redirect:/nurse/patients/" + id;
-    }
-
-    @PostMapping("/patients/{id}/allergies/{allergyId}/remove")
-    public String removeAllergy(@PathVariable Long id, @PathVariable Long allergyId, RedirectAttributes redirect) {
-        profile.removeAllergy(id, allergyId, redirect);
-        return "redirect:/nurse/patients/" + id;
-    }
-
-    @PostMapping("/patients/{id}/conditions/{conditionId}/remove")
-    public String removeCondition(@PathVariable Long id, @PathVariable Long conditionId, RedirectAttributes redirect) {
-        profile.removeCondition(id, conditionId, redirect);
-        return "redirect:/nurse/patients/" + id;
-    }
-
-    @PostMapping("/patients/{id}/blood-type")
-    public String bloodType(@PathVariable Long id, @RequestParam(required = false) String bloodType,
-                            RedirectAttributes redirect) {
-        profile.updateBloodType(id, bloodType, redirect);
-        return "redirect:/nurse/patients/" + id;
-    }
-
     @PostMapping("/patients/{id}/measurements")
-    public String measure(@PathVariable Long id, @RequestParam(required = false) String weightKg,
-                          @RequestParam(required = false) String heightCm,
-                          @RequestParam(required = false) String temperatureC,
-                          @RequestParam(required = false) String pulse,
-                          @RequestParam(required = false) String systolic,
-                          @RequestParam(required = false) String diastolic, RedirectAttributes redirect) {
-        records.addMeasurement(id,
-                Inputs.measurement(weightKg, heightCm, temperatureC, pulse, systolic, diastolic));
+    public String measure(@PathVariable Long id, MeasurementForm form, RedirectAttributes redirect) {
+        records.addMeasurement(id, form.values());
         redirect.addFlashAttribute("message", "Измерванията са записани.");
         return "redirect:/nurse/patients/" + id;
     }

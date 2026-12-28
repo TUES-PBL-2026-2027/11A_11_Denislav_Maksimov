@@ -2,6 +2,7 @@ package bg.elsys.clinic.web.page;
 
 import bg.elsys.clinic.service.PatientService;
 import org.springframework.stereotype.Component;
+import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -23,6 +24,15 @@ class PatientSearch {
 
     PatientSearch(PatientService patients) {
         this.patients = patients;
+    }
+
+    /** Shows what was searched for and the patients that match it. Nothing is shown before a search. */
+    void fill(Model model, String text) {
+        String wanted = Inputs.text(text);
+        if (!wanted.isEmpty()) {
+            model.addAttribute("q", wanted);
+            model.addAttribute("results", patients.search(wanted));
+        }
     }
 
     /**

@@ -185,6 +185,34 @@ class PatientCarePagesTest {
     }
 
     @Test
+    void doseWithACommaStaysWholeWhenThereIsOneMedicine() throws Exception {
+        var visit = visits.start(book(9).getId(), doctorName);
+
+        as("DOCTOR", doctorName, post("/doctor/visits/" + visit.getId() + "/prescriptions")
+                .param("medicineId", catalog.medicines().get(0).getId().toString()).param("dose", "1,5 таблетки")
+                .param("timesPerDay", "2").param("durationDays", "5")).andExpect(flash().attributeExists("message"));
+
+        assertThat(prescriptions.forVisit(visit).get(0).getItems()).singleElement()
+                .satisfies(item -> assertThat(item.getDose()).isEqualTo("1,5 таблетки"));
+    }
+
+    @Test
+    void medicineRowsWithoutAMedicineAreSkipped() throws Exception {
+        var visit = visits.start(book(9).getId(), doctorName);
+        String medicine = catalog.medicines().get(0).getId().toString();
+
+        as("DOCTOR", doctorName, post("/doctor/visits/" + visit.getId() + "/prescriptions")
+                .param("medicineId", "", medicine, "").param("dose", "", "1 таблетка", "")
+                .param("timesPerDay", "", "3", "").param("durationDays", "", "7", ""))
+                .andExpect(flash().attributeExists("message"));
+        as("DOCTOR", doctorName, post("/doctor/visits/" + visit.getId() + "/prescriptions").param("medicineId", ""))
+                .andExpect(flash().attribute("error", containsString("поне едно лекарство")));
+
+        assertThat(prescriptions.forVisit(visit)).singleElement()
+                .satisfies(issued -> assertThat(issued.getItems().get(0).getTimesPerDay()).isEqualTo(3));
+    }
+
+    @Test
     void passwordIsChangedOnlyWithTheCurrentOneAndTwoEqualNewOnes() throws Exception {
         changePassword("wrong-password", "new-password-1", "new-password-1")
                 .andExpect(flash().attribute("error", containsString("грешна")));

@@ -55,8 +55,7 @@ class BookingForm {
 
     /** The page for moving an appointment to another time with the same doctor. */
     String reschedule(Model model, Appointment appointment, String date, String backUrl, String url) {
-        LocalDate chosen = Inputs.optionalDate(date);
-        LocalDate day = chosen != null ? chosen : appointment.getStartsAt().toLocalDate();
+        LocalDate day = Inputs.dateOr(date, appointment.getStartsAt().toLocalDate());
         ServiceItem item = appointment.getService();
         model.addAttribute("appointment", appointment);
         model.addAttribute("today", LocalDate.now(clock));

@@ -32,11 +32,11 @@ public class CashierPageController {
 
     @GetMapping({"", "/"})
     public String home(@RequestParam(required = false) String date, Model model) {
-        LocalDate chosen = Inputs.optionalDate(date);
-        LocalDate day = chosen != null ? chosen : LocalDate.now(clock);
+        LocalDate today = LocalDate.now(clock);
+        LocalDate day = Inputs.dateOr(date, today);
         List<Invoice> issued = billing.issuedOn(day);
         model.addAttribute("day", day);
-        model.addAttribute("isToday", day.equals(LocalDate.now(clock)));
+        model.addAttribute("isToday", day.equals(today));
         model.addAttribute("visits", billing.visitsWithoutInvoice());
         model.addAttribute("invoices", issued);
         model.addAttribute("stornoable", billing.stornoable(issued));
