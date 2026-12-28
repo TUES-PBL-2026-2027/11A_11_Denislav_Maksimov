@@ -2,6 +2,7 @@ package bg.elsys.clinic.startup;
 
 import bg.elsys.clinic.domain.InsuranceStatus;
 import bg.elsys.clinic.domain.Role;
+import bg.elsys.clinic.domain.Staff;
 import bg.elsys.clinic.service.AccountService;
 import bg.elsys.clinic.service.PatientService;
 import bg.elsys.clinic.service.StaffService;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.util.EnumSet;
 
 /**
  * Sample staff and one patient for trying the system. Runs only with the "demo" profile
@@ -20,6 +22,9 @@ import java.time.LocalTime;
 @Component
 @Profile("demo")
 public class DemoData implements ApplicationRunner {
+
+    private static final LocalTime OPENS = LocalTime.of(8, 0);
+    private static final LocalTime CLOSES = LocalTime.of(16, 0);
 
     private final AccountService accounts;
     private final StaffService staff;
@@ -36,12 +41,10 @@ public class DemoData implements ApplicationRunner {
         if (accounts.findByUsername("doctor1").isPresent()) {
             return;
         }
-        var doctor = staff.register(new StaffService.Registration("doctor1", "demo-doctor-2026", Role.DOCTOR,
+        Staff doctor = staff.register(new StaffService.Registration("doctor1", "demo-doctor-2026", Role.DOCTOR,
                 "Мария", "Петрова", "Общопрактикуващ лекар", "0888000001", "doctor1@clinic.example"));
-        for (DayOfWeek day : DayOfWeek.values()) {
-            if (day.getValue() <= 5) {
-                staff.setWorkingHours(doctor.getId(), day, LocalTime.of(8, 0), LocalTime.of(16, 0));
-            }
+        for (DayOfWeek day : EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)) {
+            staff.setWorkingHours(doctor.getId(), day, OPENS, CLOSES);
         }
         staff.register(new StaffService.Registration("nurse1", "demo-nurse-2026", Role.NURSE,
                 "Елена", "Иванова", null, "0888000002", null));

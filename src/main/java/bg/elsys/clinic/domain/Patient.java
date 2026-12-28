@@ -22,6 +22,11 @@ public class Patient extends BaseEntity {
     /** The blood types that can be chosen, with the Rh factor. */
     public static final List<String> BLOOD_TYPES = List.of("0+", "0-", "A+", "A-", "B+", "B-", "AB+", "AB-");
 
+    private static final int MAX_PHONE = 20;
+    private static final int MAX_EMAIL = 120;
+    private static final int MAX_ADDRESS = 200;
+    private static final int MAX_EMERGENCY_CONTACT = 120;
+
     @OneToOne
     @JoinColumn(name = "user_account_id", unique = true)
     private UserAccount userAccount;
@@ -87,10 +92,6 @@ public class Patient extends BaseEntity {
         return egnEncrypted;
     }
 
-    public String getEgnHmac() {
-        return egnHmac;
-    }
-
     public String getFirstName() {
         return firstName;
     }
@@ -133,10 +134,10 @@ public class Patient extends BaseEntity {
 
     public void updateContact(String phone, String email, String address, String emergencyContact) {
         String newPhone = Texts.required(phone, "Телефонът е задължителен");
-        Texts.requireLength(newPhone, 20, "Телефонът");
-        Texts.requireLength(email, 120, "Имейлът");
-        Texts.requireLength(address, 200, "Адресът");
-        Texts.requireLength(emergencyContact, 120, "Контактът при спешност");
+        Texts.requireLength(newPhone, MAX_PHONE, "Телефонът");
+        Texts.requireLength(email, MAX_EMAIL, "Имейлът");
+        Texts.requireLength(address, MAX_ADDRESS, "Адресът");
+        Texts.requireLength(emergencyContact, MAX_EMERGENCY_CONTACT, "Контактът при спешност");
         this.phone = newPhone;
         this.email = Texts.optional(email);
         this.address = Texts.optional(address);

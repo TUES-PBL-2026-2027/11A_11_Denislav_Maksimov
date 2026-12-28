@@ -4,7 +4,8 @@
 
 Учебен проект за 11 клас, ТУЕС. Автор: Денислав Максимов.
 
-**Фази Plan, Code, Build, Test и Release са направени.** Идеята е в
+**Проектът е във фаза Code: бизнес логиката и базата са готови.** Какво остава за следващите фази е в
+[План по фази](#11-план-по-фази). Идеята е в
 [Клиника-идея на проекта.pdf](<docs/Клиника-идея на проекта.pdf>), а моделът на базата е в
 [Клиника-Фаза1-ER-модел.pdf](docs/Клиника-Фаза1-ER-модел.pdf).
 
@@ -137,16 +138,16 @@ flowchart LR
 | Рамка | Spring Boot | Подава зависимостите през конструктора (Dependency Injection), дава уеб сървър, транзакции и сигурност. |
 | Уеб страници | Spring MVC + Thymeleaf | HTML се генерира на сървъра; не е нужен отделен frontend проект. |
 | REST API | Spring MVC + springdoc (Swagger) | Малко API: търсене в МКБ-10, свободни часове и търсене на пациенти; документира се само на `/swagger-ui.html`. |
-| База данни | H2 във файл | Локална, без инсталация; данните остават между стартиранията. Може да се смени с PostgreSQL само с конфигурация. |
+| База данни | H2 във файл | Локална, без инсталация; данните остават между стартиранията. За PostgreSQL (фаза Build) трябват друга конфигурация и малка промяна в SQL файловете. |
 | Достъп до данни | Spring Data JPA (Hibernate) | Хранилищата са интерфейси; бизнес логиката не съдържа SQL. |
 | Схема на базата | Flyway | Схемата е в номерирани SQL файлове в Git и се създава сама при старт. |
 | Вход и роли | Spring Security | Пароли с BCrypt, права по роли, проверени на сървъра. |
 | Валидация | Bean Validation | Входните данни се проверяват още на входа (fail fast). |
 | PDF, QR, Excel | OpenPDF, ZXing, Apache POI | Локални библиотеки, без външни услуги. |
-| Тестове | JUnit 5, AssertJ, MockMvc, ArchUnit, JaCoCo | Модулни, уеб и архитектурни тестове; отчет за покритието. |
+| Тестове | JUnit 5, AssertJ, Mockito, MockMvc, ArchUnit, JaCoCo | Модулни, уеб и архитектурни тестове; отчет за покритието. |
 | Сборка | Maven (`mvnw`) | Една команда за стартиране и една за тестове. |
 | Версии | Git + GitHub | Хранилище в организацията на курса, малки commit-и с ясни съобщения. |
-| Build и Release (ВОТ) | Docker, GitHub Actions | Образ на приложението и автоматично пускане на тестовете при всяко качване. |
+| Build и Release (ВОТ) | Docker, GitHub Actions | Започнати: образ на приложението и автоматично пускане на тестовете при всяко качване. |
 
 ## 6. Архитектура
 
@@ -188,7 +189,7 @@ flowchart TD
 
 ```text
 bg.elsys.clinic
-├── web.page        HTML контролери, по един за всяка роля
+├── web.page        HTML контролери, по един за всяка задача (график, преглед, отчети и т.н.)
 ├── web.api         REST контролер
 ├── web.error       страница и JSON отговор при грешка
 ├── service         бизнес правила; service.event (събития), service.report (отчети)
@@ -197,18 +198,22 @@ bg.elsys.clinic
 ├── repository      достъп до данни
 ├── security        вход и роли
 ├── infrastructure  PDF, QR, Excel, файлове, известия, криптиране
-└── config          настройки, часовник, първи администратор, демо данни
+├── config          настройки и часовник
+└── startup         първи администратор и демо данни при стартиране
 ```
 
 **Правила**
 
 - Контролерите нямат бизнес правила и SQL; само викат сервиз.
-- Зависимостите са в една посока: web → service → repository.
+- Зависимостите са в една посока: web → service → repository. Няма пакети, които зависят един от друг в кръг.
+- Кой има право върху един преглед се решава само в `VisitAccess`. Рецепти, документи, изследвания и файлове
+  питат него, вместо всеки да повтаря проверката.
 - Сервизите зависят от интерфейси (хранилища, `DocumentRenderer`, `Notifier`, `PersonalNumberVault`), а реализациите се подават през конструктора.
 - REST API връща малки записи (`IcdItem`, `PatientSummary`), никога ентити. HTML страниците се правят на
   сървъра и шаблоните четат ентитита, но ЕГН стига до тях само маскирано.
-- Тест с ArchUnit проверява при всяко `./mvnw test`, че `web` не ползва `repository`, че `domain` не
-  зависи от външните слоеве, че `service` не познава `web` и че `pricing` не ползва базата.
+- Тест с ArchUnit проверява тези правила при всяко `./mvnw test`: `web` не ползва `repository` и не взима
+  бизнес решения, `domain` не зависи от външните слоеве, `service` не познава `web`, `pricing` не ползва
+  базата и няма кръгови зависимости между пакетите.
 
 ## 7. База данни
 
@@ -560,8 +565,8 @@ erDiagram
 
 | Правило | Къде се вижда |
 |---------|---------------|
-| S: една отговорност | `AppointmentService` записва часове, `PricingService` смята цени, `DocumentService` издава документи. Сумите са в отделен клас `Money`. |
-| O: отворен за разширение | Нов вид осигуряване е нов клас с `PricingPolicy`. Нов вид документ е нов клас, един ред в `DocumentFactory` и представка за номера в `DocumentService`; ако някой ред липсва, кодът не се компилира. |
+| S: една отговорност | `AppointmentService` записва часове, `BookingRules` решава кога може, `PrescriptionWarnings` търси опасности в рецептата, `InvoicePrinter` подрежда фактурата за печат. Сумите са в отделен клас `Money`. |
+| O: отворен за разширение | Нов вид без промяна в работещ клас: нов отчет е само нов клас с `ManagementReport` и страницата го показва сама. Ново осигуряване (`PricingPolicy`), нов формат (`ReportExporter`) и нов вид документ (`MedicalDocument`) са нов клас и един ред в съответния списък (`InsuranceStatus`, `ReportFormat`, `DocumentType`); нито един стар метод не се променя. |
 | L: заместване на родителя | `MedicalDocument` съдържа само общото. Периодът на валидност е в отделен интерфейс, защото направлението няма период; няма наследници с празни методи. |
 | I: малки интерфейси | `HasValidityPeriod`, `FileStorage`, `ReportExporter`, `Notifier`: всеки клас имплементира само това, което може. |
 | D: зависимост от интерфейс | Сервизите получават хранилища, `Notifier` и `Clock` през конструктора, така че могат да се подменят, без да се пипа сервизът. |
@@ -573,12 +578,13 @@ erDiagram
 
 ### Проектни шаблони
 
-| Шаблон | Проблем | Решение в проекта |
-|--------|---------|-------------------|
-| Strategy | Сумата за плащане зависи от статуса на осигуряване, а видовете могат да се увеличат. | `PricingPolicy` с `InsuredPricing`, `UninsuredPricing`, `ExemptPricing`. `PricingService` избира стратегията по статуса. |
-| Factory + Template Method | Четири вида документи с обща рамка (име на клиниката, номер, пациент, дата, QR) и различно съдържание. | `DocumentFactory` създава точния вид. `MedicalDocument.contentLines()` събира общите редове, а наследникът дава само `title()` и `bodyLines()`. PDF-а и QR кода прави `PdfDocumentRenderer`. |
-| Observer | При отменен час трябва да реагира чакащият списък, без `AppointmentService` да го познава. | Сервизът публикува `AppointmentCancelled`, а `WaitlistService` го слуша и известява чакащите. Нов слушател не променя сервиза. По същия начин `LabResultNotifications` слуша `LabResultReady` и известява пациента, а `SessionCloser` слуша `StaffDeactivated` и `PasswordReset` и прекратява отворените сесии на този потребител. |
-| Composite | Пакетът от услуги трябва да се записва и таксува като една услуга. | `ServiceItem` с `MedicalService` и `ServicePackage`; цената на пакета е сумата на частите му. |
+| Шаблон | Проблем | Защо е подходящ | Къде в кода |
+|--------|---------|-----------------|-------------|
+| Strategy | Сумата за плащане зависи от осигуряването, а видовете могат да се увеличат. Отчетите също са различни сметки с еднаква употреба. | Всяка сметка е отделен клас зад общ интерфейс, вместо дълъг `switch`. Който я ползва, не знае коя точно е. | `pricing`: `PricingPolicy` с `InsuredPricing`, `UninsuredPricing`, `ExemptPricing`; избира `PricingService`. `service.report`: `ManagementReport` с `VisitsPerDoctorReport`, `TopDiagnosesReport`, `RevenueReport`, `WorkloadReport`; избира `ReportService`. |
+| Factory Method | Има четири вида документи и лекарят избира вида по време на работа. | Всеки вид знае как се създава, затова сервизът не изброява класовете. | `DocumentType.create(...)`, вика се от `DocumentService`. |
+| Template Method | Документите имат обща рамка (клиника, номер, пациент, дата) и различно съдържание. | Редът е написан веднъж в родителя и наследник не може да го обърка. | `MedicalDocument.contentLines()`; наследниците дават само `type()` и `bodyLines()`. |
+| Observer | При отменен час трябва да реагира чакащият списък, без `AppointmentService` да го познава. | Сервизът само съобщава какво е станало; нов слушател не го променя. | `service.event`: `AppointmentCancelled` → `WaitlistService`; `LabResultReady` → `LabResultNotifications`; `StaffDeactivated` и `PasswordReset` → `SessionCloser`, който прекратява отворените сесии. |
+| Composite | Пакетът от услуги трябва да се записва и таксува като една услуга. | Едната услуга и пакетът имат общ интерфейс, затова записването и цените не ги различават. | `ServiceItem` с `MedicalService` и `ServicePackage`; цената на пакета е сумата на частите му. |
 
 ```mermaid
 classDiagram
@@ -594,12 +600,26 @@ classDiagram
     }
     class HasValidityPeriod {
         <<interface>>
-        +validFrom() LocalDate
-        +validTo() LocalDate
+        +getValidFrom() LocalDate
+        +getValidTo() LocalDate
         +isValidOn(LocalDate day) boolean
     }
-    class DocumentFactory {
-        +create(type, visit, draft, number, code, issuedAt) MedicalDocument$
+    class DocumentType {
+        <<enumeration>>
+        REFERRAL
+        MEDICAL_CERTIFICATE
+        SCHOOL_NOTE
+        SICK_LEAVE
+        +label() String
+        +numberPrefix() String
+        +create(DocumentHeader header, DocumentDraft draft) MedicalDocument
+    }
+    class DocumentHeader {
+        <<record>>
+        +Visit visit
+        +String number
+        +String verificationCode
+        +LocalDateTime issuedAt
     }
     class Referral
     class MedicalCertificate
@@ -613,7 +633,45 @@ classDiagram
     HasValidityPeriod <|.. MedicalCertificate
     HasValidityPeriod <|.. SchoolNote
     HasValidityPeriod <|.. SickLeave
-    DocumentFactory ..> MedicalDocument : creates
+    DocumentType ..> MedicalDocument : creates
+    DocumentType ..> DocumentHeader
+```
+
+```mermaid
+classDiagram
+    class ReportService {
+        -List~ManagementReport~ kinds
+        -List~ReportExporter~ exporters
+        +kinds() List~ManagementReport~
+        +build(String key, ReportPeriod period) Report
+        +export(Report report, ReportFormat format) byte[]
+    }
+    class ManagementReport {
+        <<interface>>
+        +key() String
+        +label() String
+        +build(ReportPeriod period) Report
+    }
+    class ReportExporter {
+        <<interface>>
+        +format() ReportFormat
+        +export(Report report) byte[]
+    }
+    class VisitsPerDoctorReport
+    class TopDiagnosesReport
+    class RevenueReport
+    class WorkloadReport
+    class ExcelReportExporter
+    class PdfReportExporter
+
+    ReportService --> ManagementReport
+    ReportService --> ReportExporter
+    ManagementReport <|.. VisitsPerDoctorReport
+    ManagementReport <|.. TopDiagnosesReport
+    ManagementReport <|.. RevenueReport
+    ManagementReport <|.. WorkloadReport
+    ReportExporter <|.. ExcelReportExporter
+    ReportExporter <|.. PdfReportExporter
 ```
 
 ```mermaid
@@ -662,8 +720,8 @@ classDiagram
 ```mermaid
 sequenceDiagram
     actor Patient as Пациент
-    participant Controller as PatientPageController
-    participant Service as AppointmentService
+    participant Controller as PatientAppointmentPageController
+    participant Service as AppointmentService и BookingRules
     participant Repo as StaffRepository / AppointmentRepository
 
     Patient->>Controller: POST /patient/book
@@ -701,10 +759,10 @@ sequenceDiagram
 
 | Вид | С какво | Примери |
 |-----|---------|---------|
-| Модулни | JUnit 5, AssertJ | Проверка на ЕГН (грешна цифра, невъзможна дата, век на раждане); цени по стратегии; позволени и забранени преходи на часа; документи; прикачени файлове. |
+| Модулни | JUnit 5, AssertJ, Mockito | Проверка на ЕГН (грешна цифра, невъзможна дата, трите века); цени по стратегии; преходи на часа; кога може да се запише и отмени час; свободни часове; кой има достъп до прегледа; предупреждения в рецепта; период на отчет; документи; прикачени файлове. Без база. |
 | Работен процес | `@SpringBootTest` с H2 | Двойно записване се отказва; отменен час се освобождава; преместен час известява чакащите; напомняне се праща само веднъж; пакет се таксува по услуги; цял преглед с фактура, сторно и проверка на документ; отчети. |
 | Уеб | MockMvc | Пациент не може да отвори `/doctor/**`, нито чужда рецепта или час; търсене по ЕГН; акаунтът се заключва след 3 грешни пароли; нарушено правило дава съобщение, а не страница с грешка. |
-| Архитектура | ArchUnit | Контролер не ползва хранилище; `domain` не зависи от външните слоеве; `service` не познава `web`. |
+| Архитектура | ArchUnit | Контролер не ползва хранилище и не взима бизнес решения; `domain` не зависи от външните слоеве; `service` не познава `web`; няма кръгови зависимости. |
 
 Името на всеки тест казва какво проверява, например
 `doubleBookingTheSameSlotIsRefused`. Всички тестове се пускат с `./mvnw test`,
@@ -712,13 +770,13 @@ sequenceDiagram
 
 ## 11. План по фази
 
-| Фаза | Какво се прави |
-|------|----------------|
-| Plan (готова) | Идеята, E/R моделът и този документ. |
-| Code (готова) | Кодът е качен слой по слой: domain, цени, хранилища, сервизи, инфраструктура, сигурност, уеб, тестове. |
-| Build (готова) | [Dockerfile](Dockerfile) за приложението. |
-| Test (готова) | Тестовете от раздел 10 и проверка на потребителските истории по критериите им. |
-| Release (готова) | [GitHub Actions](.github/workflows/build.yml): компилация, тестове и Docker образ при всяко качване. |
+| Фаза | Състояние | Какво се прави |
+|------|-----------|----------------|
+| Plan | готова | Идеята, E/R моделът и този документ. |
+| Code | **текуща** | Бизнес логиката и базата, слой по слой: domain, цени, хранилища, сервизи, инфраструктура, сигурност, уеб. Кодът е написан и се преглежда. |
+| Build | започната | Готов е [Dockerfile](Dockerfile) за приложението. Предстоят PostgreSQL в отделен контейнер и `docker-compose` с мрежа и том. |
+| Test | започната | Тестовете се пишат заедно с кода (раздел 10). Предстои проверка срещу PostgreSQL. |
+| Release | започната | [GitHub Actions](.github/workflows/build.yml) пуска компилацията и тестовете и сглобява Docker образ при всяко качване. Предстоят качване на образа в регистър и пускане в локален Kubernetes. |
 
 В Git: редовни commit-и с ясни съобщения; без компилирани файлове, IDE файлове, база данни и
 пароли в хранилището.
@@ -761,7 +819,7 @@ docker run --rm -p 8080:8080 -e CLINIC_CRYPTO_KEY -e CLINIC_ADMIN_PASSWORD \
 
 ### Проверено
 
-- `./mvnw test`: 99 теста, всички минават.
+- `./mvnw test`: 151 теста, всички минават.
 - Обиколка с истински браузър с всички роли: записване, пренасрочване и отмяна на час, преглед, рецепта, болничен, изследване, фактура и сторно, администрация, отчети; на компютър и на ширина на телефон.
 - Миграцията V3 върху копие на база от предишната версия: минава без грешка и приложението стартира.
 - Docker образът: вход, отчети в Excel и PDF, данните остават след рестарт.

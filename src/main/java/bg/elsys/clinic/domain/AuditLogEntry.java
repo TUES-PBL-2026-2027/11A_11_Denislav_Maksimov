@@ -61,10 +61,6 @@ public class AuditLogEntry extends BaseEntity {
         return entity;
     }
 
-    public Long getEntityId() {
-        return entityId;
-    }
-
     public Long getPatientId() {
         return patientId;
     }

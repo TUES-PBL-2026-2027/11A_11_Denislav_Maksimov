@@ -56,10 +56,6 @@ public class UserAccount extends BaseEntity {
         return role;
     }
 
-    public int getFailedLogins() {
-        return failedLogins;
-    }
-
     public void changePasswordHash(String newHash) {
         this.passwordHash = newHash;
         clearFailedLogins();

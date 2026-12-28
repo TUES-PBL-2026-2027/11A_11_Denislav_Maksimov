@@ -63,12 +63,4 @@ public class Attachment extends BaseEntity {
     public String getContentType() {
         return contentType;
     }
-
-    public long getSizeBytes() {
-        return sizeBytes;
-    }
-
-    public LocalDateTime getUploadedAt() {
-        return uploadedAt;
-    }
 }

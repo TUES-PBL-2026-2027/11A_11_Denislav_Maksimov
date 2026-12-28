@@ -49,19 +49,11 @@ public class LabResult extends BaseEntity {
         return new LabResult(order, value, enteredAt);
     }
 
-    public LabOrder getLabOrder() {
-        return labOrder;
-    }
-
     public BigDecimal getValue() {
         return value;
     }
 
     public boolean isOutOfRange() {
         return outOfRange;
-    }
-
-    public LocalDateTime getEnteredAt() {
-        return enteredAt;
     }
 }

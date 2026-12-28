@@ -99,8 +99,4 @@ public class Visit extends BaseEntity {
     public String getRecommendations() {
         return recommendations;
     }
-
-    public LocalDateTime getLockedAt() {
-        return lockedAt;
-    }
 }
