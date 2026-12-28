@@ -41,7 +41,8 @@ class WorkloadReport implements ManagementReport {
     private final WorkingHoursRepository workingHours;
     private final UnavailabilityRepository unavailability;
 
-    WorkloadReport(AppointmentRepository appointments, StaffRepository staff, WorkingHoursRepository workingHours, UnavailabilityRepository unavailability) {
+    WorkloadReport(AppointmentRepository appointments, StaffRepository staff,
+                   WorkingHoursRepository workingHours, UnavailabilityRepository unavailability) {
         this.appointments = appointments;
         this.staff = staff;
         this.workingHours = workingHours;

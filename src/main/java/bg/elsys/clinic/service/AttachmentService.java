@@ -50,26 +50,31 @@ public class AttachmentService {
     @Transactional
     public Attachment attach(Long visitId, String doctorUsername, String originalName, byte[] content) {
         Visit visit = access.openOfDoctor(visitId, doctorUsername);
+        AllowedFileType type = requireAllowed(content);
+        Attachment saved = attachments.save(new Attachment(visit, safeName(originalName), store(content), type.contentType(),
+                content.length, LocalDateTime.now(clock)));
+        audit.record(AuditAction.CREATE, "Attachment", saved.getId(), visit.getAppointment().getPatient().getId());
+        return saved;
+    }
+
+    private static AllowedFileType requireAllowed(byte[] content) {
         if (content == null || content.length == 0) {
             throw new DomainRuleViolation("Файлът е празен");
         }
         if (content.length > MAX_BYTES) {
             throw new DomainRuleViolation("Файлът е по-голям от " + MAX_MEGABYTES + " MB");
         }
-        String contentType = sniff(content);
-        if (contentType == null) {
-            throw new DomainRuleViolation("Допускат се само PDF, PNG и JPEG файлове");
-        }
-        String storedName;
+        return AllowedFileType.of(content)
+                .orElseThrow(() -> new DomainRuleViolation("Допускат се само PDF, PNG и JPEG файлове"));
+    }
+
+    /** @return the name under which the file is kept */
+    private String store(byte[] content) {
         try {
-            storedName = files.store(new ByteArrayInputStream(content));
-        } catch (IOException e) {
-            throw new UncheckedIOException("Файлът не можа да се запише", e);
+            return files.store(new ByteArrayInputStream(content));
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Файлът не можа да се запише", failure);
         }
-        Attachment saved = attachments.save(new Attachment(visit, safeName(originalName), storedName, contentType,
-                content.length, LocalDateTime.now(clock)));
-        audit.record(AuditAction.CREATE, "Attachment", saved.getId(), visit.getAppointment().getPatient().getId());
-        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -97,31 +102,5 @@ public class AttachmentService {
             name = "file";
         }
         return name.length() > MAX_NAME ? name.substring(name.length() - MAX_NAME) : name;
-    }
-
-    /** The content type of a file from its magic bytes, or null when the type is not allowed. */
-    static String sniff(byte[] b) {
-        if (startsWith(b, 0x25, 0x50, 0x44, 0x46)) {                       // %PDF
-            return "application/pdf";
-        }
-        if (startsWith(b, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) { // PNG signature
-            return "image/png";
-        }
-        if (startsWith(b, 0xFF, 0xD8, 0xFF)) {                             // JPEG
-            return "image/jpeg";
-        }
-        return null;
-    }
-
-    private static boolean startsWith(byte[] content, int... signature) {
-        if (content.length < signature.length) {
-            return false;
-        }
-        for (int i = 0; i < signature.length; i++) {
-            if ((content[i] & 0xFF) != signature[i]) {
-                return false;
-            }
-        }
-        return true;
     }
 }

@@ -9,6 +9,7 @@ import bg.elsys.clinic.domain.Severity;
 import bg.elsys.clinic.domain.Staff;
 import bg.elsys.clinic.service.AppointmentService;
 import bg.elsys.clinic.service.CatalogService;
+import bg.elsys.clinic.service.MedicalProfileService;
 import bg.elsys.clinic.service.PatientService;
 import bg.elsys.clinic.service.PrescriptionService;
 import bg.elsys.clinic.service.StaffService;
@@ -51,6 +52,7 @@ class PatientCarePagesTest {
     @Autowired MockMvc mvc;
     @Autowired StaffService staff;
     @Autowired PatientService patients;
+    @Autowired MedicalProfileService profiles;
     @Autowired CatalogService catalog;
     @Autowired AppointmentService appointments;
     @Autowired VisitService visits;
@@ -115,22 +117,22 @@ class PatientCarePagesTest {
 
     @Test
     void allergyAndConditionEnteredByMistakeAreRemovedButNotFromAnotherPatient() throws Exception {
-        Long allergy = patients.addAllergy(patient.getId(), "Аспирин", Severity.LOW).getId();
-        Long condition = patients.addChronicCondition(patient.getId(), "Диабет", null).getId();
+        Long allergy = profiles.addAllergy(patient.getId(), "Аспирин", Severity.LOW).getId();
+        Long condition = profiles.addChronicCondition(patient.getId(), "Диабет", null).getId();
         Patient other = TestData.patient(patients, TestData.uniqueName("oth"), InsuranceStatus.INSURED);
         String page = "/doctor/patients/" + patient.getId();
         assertThat(page("DOCTOR", doctorName, page)).contains(page + "/allergies/" + allergy + "/remove");
 
         as("NURSE", "nur", post("/nurse/patients/" + other.getId() + "/allergies/" + allergy + "/remove"))
                 .andExpect(flash().attributeExists("error"));
-        assertThat(patients.allergiesOf(patient)).hasSize(1);
+        assertThat(profiles.allergiesOf(patient)).hasSize(1);
 
         as("DOCTOR", doctorName, post(page + "/allergies/" + allergy + "/remove"))
                 .andExpect(redirectedUrl(page)).andExpect(flash().attributeExists("message"));
         as("NURSE", "nur", post("/nurse/patients/" + patient.getId() + "/conditions/" + condition + "/remove"))
                 .andExpect(flash().attributeExists("message"));
-        assertThat(patients.allergiesOf(patient)).isEmpty();
-        assertThat(patients.conditionsOf(patient)).isEmpty();
+        assertThat(profiles.allergiesOf(patient)).isEmpty();
+        assertThat(profiles.conditionsOf(patient)).isEmpty();
         assertThat(page("ADMIN", "admin", "/admin/access-log?patientId=" + patient.getId())).contains("премахване");
     }
 

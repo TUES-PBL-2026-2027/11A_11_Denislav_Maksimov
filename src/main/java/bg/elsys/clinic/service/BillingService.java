@@ -1,12 +1,11 @@
 package bg.elsys.clinic.service;
 
+import bg.elsys.clinic.domain.Appointment;
 import bg.elsys.clinic.domain.AuditAction;
-import bg.elsys.clinic.domain.DateFormats;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.Invoice;
 import bg.elsys.clinic.domain.InvoiceLine;
 import bg.elsys.clinic.domain.Money;
-import bg.elsys.clinic.domain.Patient;
 import bg.elsys.clinic.domain.Visit;
 import bg.elsys.clinic.pricing.PricingService;
 import bg.elsys.clinic.pricing.Quote;
@@ -19,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -35,17 +33,17 @@ public class BillingService {
     private final VisitRepository visits;
     private final DocumentNumbers numbers;
     private final PricingService pricing;
-    private final DocumentRenderer renderer;
+    private final InvoicePrinter printer;
     private final AuditService audit;
     private final Clock clock;
 
     public BillingService(InvoiceRepository invoices, VisitRepository visits, DocumentNumbers numbers,
-                          PricingService pricing, DocumentRenderer renderer, AuditService audit, Clock clock) {
+                          PricingService pricing, InvoicePrinter printer, AuditService audit, Clock clock) {
         this.invoices = invoices;
         this.visits = visits;
         this.numbers = numbers;
         this.pricing = pricing;
-        this.renderer = renderer;
+        this.printer = printer;
         this.audit = audit;
         this.clock = clock;
     }
@@ -62,7 +60,7 @@ public class BillingService {
         }
         LocalDateTime now = LocalDateTime.now(clock);
         Invoice invoice = new Invoice(visit, numbers.next("INV", now.getYear()), now, null);
-        var appointment = visit.getAppointment();
+        Appointment appointment = visit.getAppointment();
         for (PricingService.ServiceQuote line : pricing.quote(appointment.getPatient().getInsuranceStatus(),
                 appointment.getService(), appointment.getStartsAt().toLocalDate())) {
             Quote quote = line.quote();
@@ -115,26 +113,9 @@ public class BillingService {
     @Transactional
     public PrintedFile pdf(Long invoiceId) {
         Invoice invoice = get(invoiceId);
-        Patient patient = invoice.getVisit().getAppointment().getPatient();
-        audit.record(AuditAction.READ, "Invoice", invoiceId, patient.getId());
-        List<String> lines = new ArrayList<>();
-        lines.add("Номер: " + invoice.getNumber());
-        if (invoice.isStorno()) {
-            lines.add("Сторнира фактура: " + invoice.getStornoOf().getNumber());
-        }
-        lines.add("Издадена на: " + invoice.getIssuedAt().format(DateFormats.DATE_TIME));
-        lines.add("Пациент: " + patient.fullName());
-        lines.add("");
-        for (InvoiceLine line : invoice.getLines()) {
-            lines.add(line.getService().name() + ": " + line.getPrice()
-                    + " (пациент " + line.getPatientPart() + ", НЗОК " + line.getNhifPart() + ")");
-        }
-        lines.add("");
-        lines.add("Общо: " + invoice.getTotal());
-        lines.add("Плаща НЗОК: " + invoice.getNhifPart());
-        lines.add("Плаща пациентът: " + invoice.getPatientPart());
-        String title = invoice.isStorno() ? "Сторно фактура" : "Фактура";
-        return new PrintedFile(invoice.getNumber(), renderer.render(new PrintedForm(title, lines)));
+        audit.record(AuditAction.READ, "Invoice", invoiceId,
+                invoice.getVisit().getAppointment().getPatient().getId());
+        return printer.print(invoice);
     }
 
     private Invoice get(Long invoiceId) {

@@ -10,19 +10,18 @@ class AttachmentChecksTest {
 
     @Test
     void typeComesFromTheFirstBytesNotTheName() {
-        assertThat(AttachmentService.sniff("%PDF-1.7 rest".getBytes(StandardCharsets.US_ASCII)))
-                .isEqualTo("application/pdf");
-        assertThat(AttachmentService.sniff(new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}))
-                .isEqualTo("image/png");
-        assertThat(AttachmentService.sniff(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0}))
-                .isEqualTo("image/jpeg");
+        assertThat(AllowedFileType.of("%PDF-1.7 rest".getBytes(StandardCharsets.US_ASCII))).contains(AllowedFileType.PDF);
+        assertThat(AllowedFileType.of(new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}))
+                .contains(AllowedFileType.PNG);
+        assertThat(AllowedFileType.of(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0}))
+                .contains(AllowedFileType.JPEG);
     }
 
     @Test
     void executablesAndHtmlAreRefused() {
-        assertThat(AttachmentService.sniff("<html>".getBytes(StandardCharsets.US_ASCII))).isNull();
-        assertThat(AttachmentService.sniff(new byte[]{'M', 'Z', 0})).isNull();
-        assertThat(AttachmentService.sniff(new byte[0])).isNull();
+        assertThat(AllowedFileType.of("<html>".getBytes(StandardCharsets.US_ASCII))).isEmpty();
+        assertThat(AllowedFileType.of(new byte[]{'M', 'Z', 0})).isEmpty();
+        assertThat(AllowedFileType.of(new byte[0])).isEmpty();
     }
 
     @Test

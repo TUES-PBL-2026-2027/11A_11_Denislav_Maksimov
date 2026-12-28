@@ -23,6 +23,7 @@ import bg.elsys.clinic.service.CatalogService;
 import bg.elsys.clinic.service.DocumentService;
 import bg.elsys.clinic.service.DocumentVerificationService;
 import bg.elsys.clinic.service.LabService;
+import bg.elsys.clinic.service.MedicalProfileService;
 import bg.elsys.clinic.service.PatientService;
 import bg.elsys.clinic.service.PrescriptionService;
 import bg.elsys.clinic.service.ReportService;
@@ -63,6 +64,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ClinicWorkflowTest {
 
     @Autowired PatientService patients;
+    @Autowired MedicalProfileService profiles;
     @Autowired StaffService staff;
     @Autowired CatalogService catalog;
     @Autowired AppointmentService appointments;
@@ -121,7 +123,7 @@ class ClinicWorkflowTest {
     void fullVisitWithBillingAndStornoAndVerification() {
         Staff doctor = TestData.doctor(staff, TestData.uniqueName("doc"));
         Patient patient = TestData.patient(patients, TestData.uniqueName("pat"), InsuranceStatus.INSURED);
-        patients.addAllergy(patient.getId(), "Ацетилсалицилова киселина", Severity.HIGH);
+        profiles.addAllergy(patient.getId(), "Ацетилсалицилова киселина", Severity.HIGH);
 
         Appointment appointment = appointments.book(patient.getId(), doctor.getId(), serviceId("GP-CONS"), monday9);
         Visit visit = visits.start(appointment.getId(), doctorUsername(doctor));

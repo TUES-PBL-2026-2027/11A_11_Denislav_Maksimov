@@ -16,6 +16,7 @@ import bg.elsys.clinic.service.AuditService;
 import bg.elsys.clinic.service.CatalogService;
 import bg.elsys.clinic.service.DocumentService;
 import bg.elsys.clinic.service.LabService;
+import bg.elsys.clinic.service.MedicalProfileService;
 import bg.elsys.clinic.service.MedicalRecordService;
 import bg.elsys.clinic.service.PatientService;
 import bg.elsys.clinic.service.PrescriptionService;
@@ -54,6 +55,7 @@ public class DoctorPageController {
     private final VisitService visits;
     private final MedicalRecordService records;
     private final PatientService patients;
+    private final MedicalProfileService profiles;
     private final PrescriptionService prescriptions;
     private final DocumentService documents;
     private final LabService labs;
@@ -66,6 +68,7 @@ public class DoctorPageController {
 
     DoctorPageController(StaffService staff, AppointmentService appointments,
                                 VisitService visits, MedicalRecordService records, PatientService patients,
+                                MedicalProfileService profiles,
                                 PrescriptionService prescriptions, DocumentService documents, LabService labs,
                                 AttachmentService attachments, CatalogService catalog, PatientSearch search,
                                 MedicalProfileForms profile, AuditService audit, Clock clock) {
@@ -74,6 +77,7 @@ public class DoctorPageController {
         this.visits = visits;
         this.records = records;
         this.patients = patients;
+        this.profiles = profiles;
         this.prescriptions = prescriptions;
         this.documents = documents;
         this.labs = labs;
@@ -184,8 +188,8 @@ public class DoctorPageController {
         model.addAttribute("visit", visit);
         model.addAttribute("patient", patient);
         model.addAttribute("maskedEgn", patients.maskedEgn(patient));
-        model.addAttribute("allergies", patients.allergiesOf(patient));
-        model.addAttribute("conditions", patients.conditionsOf(patient));
+        model.addAttribute("allergies", profiles.allergiesOf(patient));
+        model.addAttribute("conditions", profiles.conditionsOf(patient));
         model.addAttribute("measurements", records.measurementsOf(patient));
         model.addAttribute("prescriptions", prescriptions.forVisit(visit));
         model.addAttribute("documents", documents.forVisit(visit));
