@@ -1,7 +1,5 @@
 package bg.elsys.clinic.domain;
 
-import java.util.Objects;
-
 /**
  * An amount of money in euro cents (1 € = 100 cents). Amounts are whole numbers, so
  * there are no rounding errors when money is added or split between the patient and the NHIF.
@@ -13,10 +11,6 @@ public record Money(long cents) {
     private static final int PERCENT_BASE = 100;
     private static final int HALF = PERCENT_BASE / 2;
     private static final int CENTS_PER_EURO = 100;
-
-    public Money {
-        Objects.requireNonNull(cents, "cents");
-    }
 
     public static Money ofEuros(String euros) {
         String[] parts = euros.trim().split("[.,]");
@@ -40,7 +34,7 @@ public record Money(long cents) {
     /** The given percentage of this amount, rounded half up to the nearest cent. */
     public Money percent(int percent) {
         if (percent < 0 || percent > PERCENT_BASE) {
-            throw new IllegalArgumentException("Процентът трябва да е между 0 и 100");
+            throw new IllegalArgumentException("Процентът трябва да е между 0 и " + PERCENT_BASE);
         }
         return new Money((cents * percent + HALF) / PERCENT_BASE);
     }

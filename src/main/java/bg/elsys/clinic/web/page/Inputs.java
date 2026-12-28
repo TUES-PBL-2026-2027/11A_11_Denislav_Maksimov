@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 
 /**
  * Turns form text into values. A wrong or missing value throws IllegalArgumentException with a message
@@ -112,7 +113,7 @@ final class Inputs {
         }
         try {
             return LocalDate.parse(trimmed);
-        } catch (java.time.format.DateTimeParseException e) {
+        } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("Невалидна дата: " + trimmed);
         }
     }
@@ -132,7 +133,7 @@ final class Inputs {
         }
         try {
             return LocalDateTime.parse(trimmed);
-        } catch (java.time.format.DateTimeParseException e) {
+        } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("Невалидна дата и час: " + trimmed);
         }
     }
@@ -144,7 +145,7 @@ final class Inputs {
         }
         try {
             return LocalTime.parse(trimmed);
-        } catch (java.time.format.DateTimeParseException e) {
+        } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("Невалиден час: " + trimmed);
         }
     }

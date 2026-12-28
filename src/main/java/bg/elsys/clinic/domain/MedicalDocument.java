@@ -11,7 +11,6 @@ import jakarta.persistence.Table;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,7 +28,6 @@ import java.util.List;
 public abstract class MedicalDocument extends BaseEntity {
 
     static final String CLINIC_NAME = "Клиника";
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "visit_id", nullable = false)
@@ -66,7 +64,7 @@ public abstract class MedicalDocument extends BaseEntity {
         this.number = number;
         this.verificationCode = verificationCode;
         this.issuedAt = issuedAt;
-        this.details = details == null || details.isBlank() ? null : details.trim();
+        this.details = Texts.optional(details);
         this.validFrom = validFrom;
         this.validTo = validTo;
     }
@@ -129,6 +127,6 @@ public abstract class MedicalDocument extends BaseEntity {
     }
 
     static String formatDate(LocalDate date) {
-        return date.format(DATE_FORMAT);
+        return date.format(DateFormats.DATE);
     }
 }

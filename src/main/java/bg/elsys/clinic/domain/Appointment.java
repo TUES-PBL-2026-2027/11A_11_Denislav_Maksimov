@@ -110,11 +110,6 @@ public class Appointment extends BaseEntity {
         this.remindedAt = now;
     }
 
-    /** True when this appointment overlaps the period [start, end). */
-    public boolean overlaps(LocalDateTime start, LocalDateTime end) {
-        return status.isActive() && start.isBefore(endsAt) && end.isAfter(startsAt);
-    }
-
     private void requireActive(String action) {
         if (!status.isActive()) {
             throw new DomainRuleViolation("Часът не може да бъде " + action + ", защото е " + status.label());

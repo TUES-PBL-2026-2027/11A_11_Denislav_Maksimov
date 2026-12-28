@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.util.List;
+import javax.imageio.ImageIO;
 
 /**
  * Prints a document as an A4 PDF: the clinic's logo, the title, the document's lines and a QR code that
@@ -134,7 +135,7 @@ public class PdfDocumentRenderer implements DocumentRenderer {
             BitMatrix matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, QR_SIZE_PX, QR_SIZE_PX);
             BufferedImage picture = MatrixToImageWriter.toBufferedImage(matrix);
             ByteArrayOutputStream png = new ByteArrayOutputStream();
-            javax.imageio.ImageIO.write(picture, "png", png);
+            ImageIO.write(picture, "png", png);
             return Image.getInstance(png.toByteArray());
         } catch (WriterException failure) {
             throw new IllegalStateException("QR кодът не можа да бъде създаден", failure);

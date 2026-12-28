@@ -38,8 +38,8 @@ public class ServicePackage extends BaseEntity implements ServiceItem {
         if (services == null || services.isEmpty()) {
             throw new IllegalArgumentException("Пакетът трябва да съдържа поне една услуга");
         }
-        this.code = Patient.requireText(code, "Кодът на пакета е задължителен");
-        this.name = Patient.requireText(name, "Името на пакета е задължително");
+        this.code = Texts.required(code, "Кодът на пакета е задължителен");
+        this.name = Texts.required(name, "Името на пакета е задължително");
         this.services = new ArrayList<>(services);
     }
 

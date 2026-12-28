@@ -13,6 +13,8 @@ import jakarta.persistence.Table;
 @Table(name = "chronic_condition")
 public class ChronicCondition extends BaseEntity {
 
+    static final int FIRST_YEAR = 1900;
+
     @ManyToOne(optional = false)
     @JoinColumn(name = "patient_id", nullable = false)
     private Patient patient;
@@ -26,11 +28,11 @@ public class ChronicCondition extends BaseEntity {
     protected ChronicCondition() {
     }
 
-    public ChronicCondition(Patient patient, String name, Integer sinceYear) {
+    public ChronicCondition(Patient patient, String name, Integer sinceYear, int currentYear) {
         this.patient = patient;
-        this.name = Patient.requireText(name, "Името на заболяването е задължително");
-        if (sinceYear != null && (sinceYear < 1900 || sinceYear > java.time.Year.now().getValue())) {
-            throw new IllegalArgumentException("Годината трябва да е между 1900 и тази година");
+        this.name = Texts.required(name, "Името на заболяването е задължително");
+        if (sinceYear != null && (sinceYear < FIRST_YEAR || sinceYear > currentYear)) {
+            throw new IllegalArgumentException("Годината трябва да е между " + FIRST_YEAR + " и " + currentYear);
         }
         this.sinceYear = sinceYear;
     }

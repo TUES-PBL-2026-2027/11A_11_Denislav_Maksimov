@@ -53,7 +53,7 @@ public class Invoice extends BaseEntity {
 
     public Invoice(Visit visit, String number, LocalDateTime issuedAt, Invoice stornoOf) {
         this.visit = Objects.requireNonNull(visit, "visit");
-        this.number = Patient.requireText(number, "Номерът на фактурата е задължителен");
+        this.number = Texts.required(number, "Номерът на фактурата е задължителен");
         this.issuedAt = Objects.requireNonNull(issuedAt, "issuedAt");
         this.stornoOf = stornoOf;
     }

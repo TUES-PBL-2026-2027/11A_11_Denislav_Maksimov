@@ -1,4 +1,4 @@
-package bg.elsys.clinic.config;
+package bg.elsys.clinic.startup;
 
 import bg.elsys.clinic.domain.InsuranceStatus;
 import bg.elsys.clinic.domain.Role;

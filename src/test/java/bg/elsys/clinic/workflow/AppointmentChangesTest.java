@@ -34,6 +34,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -247,7 +248,7 @@ class AppointmentChangesTest {
 
         assertThat(second.warnings()).anyMatch(warning -> warning.contains("Взаимодействие"));
         assertThat(new String(prescriptions.pdf(second.prescription().getId()), 0, 4,
-                java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF");
+                StandardCharsets.US_ASCII)).isEqualTo("%PDF");
     }
 
     @Test

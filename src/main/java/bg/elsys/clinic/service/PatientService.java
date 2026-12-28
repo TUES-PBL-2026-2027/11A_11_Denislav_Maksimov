@@ -18,6 +18,8 @@ import bg.elsys.clinic.repository.StaffRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,10 +41,11 @@ public class PatientService {
     private final AccountService accounts;
     private final PersonalNumberVault vault;
     private final AuditService audit;
+    private final Clock clock;
 
     public PatientService(PatientRepository patients, StaffRepository staff, AllergyRepository allergies,
                           ChronicConditionRepository conditions, AccountService accounts,
-                          PersonalNumberVault vault, AuditService audit) {
+                          PersonalNumberVault vault, AuditService audit, Clock clock) {
         this.patients = patients;
         this.staff = staff;
         this.allergies = allergies;
@@ -50,11 +53,15 @@ public class PatientService {
         this.accounts = accounts;
         this.vault = vault;
         this.audit = audit;
+        this.clock = clock;
     }
 
     @Transactional
     public Patient register(Registration data) {
         Egn egn = Egn.parse(data.egn());
+        if (egn.birthDate().isAfter(LocalDate.now(clock))) {
+            throw new IllegalArgumentException("Датата на раждане в ЕГН е в бъдещето");
+        }
         String searchKey = vault.searchKey(egn);
         if (patients.findByEgnHmac(searchKey).isPresent()) {
             throw new DomainRuleViolation("Пациент с този ЕГН вече е регистриран");
@@ -155,7 +162,8 @@ public class PatientService {
                 .anyMatch(known -> known.getName().equalsIgnoreCase(name.trim()))) {
             throw new DomainRuleViolation("Това заболяване вече е записано");
         }
-        ChronicCondition condition = conditions.save(new ChronicCondition(patient, name, sinceYear));
+        ChronicCondition condition = conditions.save(new ChronicCondition(patient, name, sinceYear,
+                LocalDate.now(clock).getYear()));
         audit.record(AuditAction.CREATE, "ChronicCondition", condition.getId(), patientId);
         return condition;
     }

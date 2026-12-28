@@ -41,11 +41,11 @@ public class Staff extends BaseEntity {
     public Staff(UserAccount userAccount, String firstName, String lastName, String specialty,
                  String phone, String email) {
         this.userAccount = userAccount;
-        this.firstName = Patient.requireText(firstName, "Името е задължително");
-        this.lastName = Patient.requireText(lastName, "Фамилията е задължителна");
-        this.specialty = specialty == null || specialty.isBlank() ? null : specialty.trim();
-        this.phone = Patient.requireText(phone, "Телефонът е задължителен");
-        this.email = email == null || email.isBlank() ? null : email.trim();
+        this.firstName = Texts.required(firstName, "Името е задължително");
+        this.lastName = Texts.required(lastName, "Фамилията е задължителна");
+        this.specialty = Texts.optional(specialty);
+        this.phone = Texts.required(phone, "Телефонът е задължителен");
+        this.email = Texts.optional(email);
     }
 
     public UserAccount getUserAccount() {

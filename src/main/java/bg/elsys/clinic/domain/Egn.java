@@ -2,6 +2,7 @@ package bg.elsys.clinic.domain;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -19,13 +20,16 @@ public record Egn(String value) {
     static final int MODULUS = 11;
 
     private static final int[] WEIGHTS = {2, 4, 8, 5, 10, 9, 7, 3, 6};
-    private static final int FIRST_CENTURY_OFFSET_1800 = 20;
-    private static final int FIRST_CENTURY_OFFSET_2000 = 40;
+    private static final int VISIBLE_DIGITS = 4;
+    private static final int MONTHS_IN_YEAR = 12;
+    private static final int MONTH_OFFSET_STEP = 20;
+    /** The first year of a century, by the number that is added to the month. */
+    private static final Map<Integer, Integer> CENTURY_BY_MONTH_OFFSET = Map.of(0, 1900, 20, 1800, 40, 2000);
     private static final Pattern DIGITS_ONLY = Pattern.compile("\\d{" + LENGTH + "}");
 
     public Egn {
         if (value == null || !DIGITS_ONLY.matcher(value).matches()) {
-            throw new IllegalArgumentException("ЕГН трябва да е точно 10 цифри");
+            throw new IllegalArgumentException("ЕГН трябва да е точно " + LENGTH + " цифри");
         }
         birthDate(value);
         if (controlDigit(value) != digitAt(value, CONTROL_DIGIT_INDEX)) {
@@ -53,7 +57,7 @@ public record Egn(String value) {
 
     /** Shows only the last four digits, for example {@code ******1234}. */
     public String masked() {
-        return "******" + value.substring(LENGTH - 4);
+        return "*".repeat(LENGTH - VISIBLE_DIGITS) + value.substring(LENGTH - VISIBLE_DIGITS);
     }
 
     /** Computes the control digit for the first nine digits of a number. */
@@ -70,26 +74,14 @@ public record Egn(String value) {
         int year = Integer.parseInt(digits.substring(0, 2));
         int monthCode = Integer.parseInt(digits.substring(2, 4));
         int day = Integer.parseInt(digits.substring(4, 6));
-        int month;
-        int century;
-        if (monthCode >= 41 && monthCode <= 52) {
-            month = monthCode - FIRST_CENTURY_OFFSET_2000;
-            century = 2000;
-        } else if (monthCode >= 21 && monthCode <= 32) {
-            month = monthCode - FIRST_CENTURY_OFFSET_1800;
-            century = 1800;
-        } else if (monthCode >= 1 && monthCode <= 12) {
-            month = monthCode;
-            century = 1900;
-        } else {
+        int offset = monthCode / MONTH_OFFSET_STEP * MONTH_OFFSET_STEP;
+        int month = monthCode - offset;
+        Integer century = CENTURY_BY_MONTH_OFFSET.get(offset);
+        if (century == null || month < 1 || month > MONTHS_IN_YEAR) {
             throw new IllegalArgumentException("Невалиден месец в ЕГН");
         }
         try {
-            LocalDate date = LocalDate.of(century + year, month, day);
-            if (date.isAfter(LocalDate.now())) {
-                throw new IllegalArgumentException("Датата на раждане в ЕГН е в бъдещето");
-            }
-            return date;
+            return LocalDate.of(century + year, month, day);
         } catch (DateTimeException invalidDate) {
             throw new IllegalArgumentException("Невалидна дата в ЕГН", invalidDate);
         }

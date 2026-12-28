@@ -38,9 +38,4 @@ public class LocalFileStorage implements FileStorage {
         }
         return root.resolve(storedName).normalize();
     }
-
-    @Override
-    public void delete(String storedName) throws IOException {
-        Files.deleteIfExists(resolve(storedName));
-    }
 }

@@ -1,5 +1,6 @@
-package bg.elsys.clinic.config;
+package bg.elsys.clinic.startup;
 
+import bg.elsys.clinic.config.ClinicProperties;
 import bg.elsys.clinic.domain.Role;
 import bg.elsys.clinic.service.AccountService;
 import org.slf4j.Logger;
@@ -20,6 +21,7 @@ public class AdminBootstrap implements ApplicationRunner {
 
     private static final Logger LOG = LoggerFactory.getLogger(AdminBootstrap.class);
     private static final String USERNAME = "admin";
+    private static final int GENERATED_PASSWORD_BYTES = 18;
 
     private final AccountService accounts;
     private final ClinicProperties properties;
@@ -40,11 +42,15 @@ public class AdminBootstrap implements ApplicationRunner {
             LOG.info("Created the administrator account '{}'.", USERNAME);
             return;
         }
-        byte[] random = new byte[18];
-        new SecureRandom().nextBytes(random);
-        String generated = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        String generated = randomPassword();
         accounts.createAccount(USERNAME, generated, Role.ADMIN);
         LOG.warn("Created the administrator account '{}' with the temporary password {}. Change it at once.",
                 USERNAME, generated);
+    }
+
+    private static String randomPassword() {
+        byte[] random = new byte[GENERATED_PASSWORD_BYTES];
+        new SecureRandom().nextBytes(random);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(random);
     }
 }

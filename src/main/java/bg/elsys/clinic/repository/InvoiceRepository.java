@@ -15,14 +15,6 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     boolean existsByStornoOf(Invoice original);
 
-    /** Invoices issued in a period, excluding cancelling ones, for the daily turnover. */
-    @Query("""
-            select i from Invoice i
-            where i.issuedAt >= :from and i.issuedAt < :to and i.stornoOf is null
-            """)
-    List<Invoice> findOriginalsIssuedBetween(@Param("from") LocalDateTime from,
-                                             @Param("to") LocalDateTime to);
-
     @Query("select i from Invoice i where i.issuedAt >= :from and i.issuedAt < :to")
     List<Invoice> findIssuedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

@@ -38,7 +38,7 @@ public class Unavailability extends BaseEntity {
         this.staff = staff;
         this.startsAt = startsAt;
         this.endsAt = endsAt;
-        this.reason = reason == null || reason.isBlank() ? null : reason.trim();
+        this.reason = Texts.optional(reason);
     }
 
     public Staff getStaff() {

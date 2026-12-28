@@ -1,6 +1,7 @@
 package bg.elsys.clinic.service;
 
 import bg.elsys.clinic.domain.Appointment;
+import bg.elsys.clinic.domain.DateFormats;
 import bg.elsys.clinic.repository.AppointmentRepository;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -11,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -23,8 +23,6 @@ import java.util.List;
 public class ReminderService {
 
     static final int REMINDER_HOUR = 18;
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     private final AppointmentRepository appointments;
     private final Notifier notifier;
@@ -57,8 +55,8 @@ public class ReminderService {
                     || !appointment.getStartsAt().isAfter(now)) {
                 continue;
             }
-            notifier.notify(account, "Напомняне: на " + day.format(DATE) + " в "
-                    + appointment.getStartsAt().format(TIME)
+            notifier.notify(account, "Напомняне: на " + day.format(DateFormats.DATE) + " в "
+                    + appointment.getStartsAt().format(DateFormats.TIME)
                     + " имате час при д-р " + appointment.getDoctor().fullName()
                     + " (" + appointment.getService().name() + ").");
             appointment.markReminded(now);

@@ -22,9 +22,4 @@ public enum Role {
     public String label() {
         return label;
     }
-
-    /** Staff roles are the ones held by employees: everyone except patients. */
-    public boolean isStaff() {
-        return this != PATIENT;
-    }
 }

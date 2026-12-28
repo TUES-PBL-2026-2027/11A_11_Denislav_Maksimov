@@ -6,6 +6,7 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 /**
  * The layers may only depend downwards: web -> service -> repository and domain.
@@ -23,6 +24,10 @@ class ArchitectureTest {
     static final ArchRule domainDoesNotDependOnOuterLayers = noClasses()
             .that().resideInAPackage("..domain..")
             .should().dependOnClassesThat().resideInAnyPackage("..service..", "..web..", "..infrastructure..", "..config..");
+
+    @ArchTest
+    static final ArchRule packagesDoNotDependOnEachOtherInACircle = slices()
+            .matching("bg.elsys.clinic.(*)..").should().beFreeOfCycles();
 
     @ArchTest
     static final ArchRule servicesDoNotKnowTheWeb = noClasses()

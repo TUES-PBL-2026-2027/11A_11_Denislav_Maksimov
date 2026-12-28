@@ -41,7 +41,7 @@ public class Attachment extends BaseEntity {
     public Attachment(Visit visit, String fileName, String storedName, String contentType,
                       long sizeBytes, LocalDateTime uploadedAt) {
         this.visit = visit;
-        this.fileName = Patient.requireText(fileName, "Името на файла е задължително");
+        this.fileName = Texts.required(fileName, "Името на файла е задължително");
         this.storedName = storedName;
         this.contentType = contentType;
         this.sizeBytes = sizeBytes;

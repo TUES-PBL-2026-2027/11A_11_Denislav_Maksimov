@@ -21,8 +21,8 @@ public class Medicine extends BaseEntity {
     }
 
     public Medicine(String name, String activeSubstance) {
-        this.name = Patient.requireText(name, "Името на лекарството е задължително");
-        this.activeSubstance = Patient.requireText(activeSubstance, "Активното вещество е задължително");
+        this.name = Texts.required(name, "Името на лекарството е задължително");
+        this.activeSubstance = Texts.required(activeSubstance, "Активното вещество е задължително");
     }
 
     public String getName() {

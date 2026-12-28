@@ -22,7 +22,7 @@ public class MedicalCertificate extends MedicalDocument implements HasValidityPe
 
     MedicalCertificate(Visit visit, String number, String verificationCode, LocalDateTime issuedAt,
                        String purpose, LocalDate validFrom, LocalDate validTo) {
-        super(visit, number, verificationCode, issuedAt, Patient.requireText(purpose, "Посочете целта"),
+        super(visit, number, verificationCode, issuedAt, Texts.required(purpose, "Посочете целта"),
                 validFrom, validTo);
         requirePeriod(validFrom, validTo);
     }

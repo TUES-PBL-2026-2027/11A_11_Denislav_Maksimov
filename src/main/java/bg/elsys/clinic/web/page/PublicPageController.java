@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.support.RequestContextUtils;
 
+import java.util.Locale;
 import java.util.Map;
 
 /** Pages anyone may open: the login, the home redirect and the document check. */
@@ -72,7 +73,7 @@ public class PublicPageController {
 
     @PostMapping("/verify")
     public String verifySubmit(@RequestParam String code) {
-        return "redirect:/verify/" + code.trim().toLowerCase(java.util.Locale.ROOT);
+        return "redirect:/verify/" + code.trim().toLowerCase(Locale.ROOT);
     }
 
     @GetMapping("/verify/{code}")

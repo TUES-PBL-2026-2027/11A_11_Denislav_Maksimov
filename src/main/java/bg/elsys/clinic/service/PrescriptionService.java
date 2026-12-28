@@ -3,6 +3,7 @@ package bg.elsys.clinic.service;
 import bg.elsys.clinic.domain.Allergy;
 import bg.elsys.clinic.domain.Appointment;
 import bg.elsys.clinic.domain.AuditAction;
+import bg.elsys.clinic.domain.DateFormats;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.DrugInteraction;
 import bg.elsys.clinic.domain.Medicine;
@@ -20,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -41,8 +41,6 @@ public class PrescriptionService {
     /** The issued prescription and the warnings the doctor should read. */
     public record Result(Prescription prescription, List<String> warnings) {
     }
-
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     private final PrescriptionRepository prescriptions;
     private final MedicineRepository medicines;
@@ -176,7 +174,7 @@ public class PrescriptionService {
         audit.record(AuditAction.READ, "Prescription", prescriptionId, appointment.getPatient().getId());
         List<String> lines = new ArrayList<>();
         lines.add("Номер: " + prescription.getNumber());
-        lines.add("Издадена на: " + prescription.getIssuedOn().format(DATE));
+        lines.add("Издадена на: " + prescription.getIssuedOn().format(DateFormats.DATE));
         lines.add("Пациент: " + appointment.getPatient().fullName());
         lines.add("Лекар: д-р " + appointment.getDoctor().fullName());
         int position = 1;

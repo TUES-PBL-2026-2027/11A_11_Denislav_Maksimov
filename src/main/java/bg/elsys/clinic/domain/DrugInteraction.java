@@ -33,7 +33,7 @@ public class DrugInteraction extends BaseEntity {
         }
         this.medicineA = medicineA;
         this.medicineB = medicineB;
-        this.warning = Patient.requireText(warning, "Предупреждението е задължително");
+        this.warning = Texts.required(warning, "Предупреждението е задължително");
     }
 
     public Medicine getMedicineA() {
@@ -46,11 +46,5 @@ public class DrugInteraction extends BaseEntity {
 
     public String getWarning() {
         return warning;
-    }
-
-    /** True when the pair is this interaction, in either order. */
-    public boolean concerns(Medicine first, Medicine second) {
-        return (medicineA.equals(first) && medicineB.equals(second))
-                || (medicineA.equals(second) && medicineB.equals(first));
     }
 }

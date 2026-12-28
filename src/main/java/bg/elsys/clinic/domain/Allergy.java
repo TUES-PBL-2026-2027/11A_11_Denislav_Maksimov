@@ -8,6 +8,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import java.util.Objects;
+
 /**
  * A known allergy of a patient. Prescriptions are checked against these.
  */
@@ -31,8 +33,8 @@ public class Allergy extends BaseEntity {
 
     public Allergy(Patient patient, String substance, Severity severity) {
         this.patient = patient;
-        this.substance = Patient.requireText(substance, "Веществото е задължително");
-        this.severity = java.util.Objects.requireNonNull(severity, "Тежестта е задължителна");
+        this.substance = Texts.required(substance, "Веществото е задължително");
+        this.severity = Objects.requireNonNull(severity, "Тежестта е задължителна");
     }
 
     public Patient getPatient() {

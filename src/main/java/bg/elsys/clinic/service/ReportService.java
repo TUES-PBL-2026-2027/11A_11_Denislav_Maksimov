@@ -2,12 +2,13 @@ package bg.elsys.clinic.service;
 
 import bg.elsys.clinic.domain.Appointment;
 import bg.elsys.clinic.domain.AppointmentStatus;
+import bg.elsys.clinic.domain.DateFormats;
 import bg.elsys.clinic.domain.Invoice;
+import bg.elsys.clinic.domain.Money;
 import bg.elsys.clinic.domain.Role;
 import bg.elsys.clinic.domain.Staff;
 import bg.elsys.clinic.domain.Unavailability;
 import bg.elsys.clinic.domain.Visit;
-import bg.elsys.clinic.domain.Money;
 import bg.elsys.clinic.domain.WorkingHours;
 import bg.elsys.clinic.repository.AppointmentRepository;
 import bg.elsys.clinic.repository.InvoiceRepository;
@@ -24,7 +25,6 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -42,7 +42,6 @@ import java.util.stream.Collectors;
 public class ReportService {
 
     private static final int MAX_YEARS = 5;
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final Set<AppointmentStatus> TAKES_TIME =
             EnumSet.of(AppointmentStatus.BOOKED, AppointmentStatus.CONFIRMED, AppointmentStatus.COMPLETED);
 
@@ -154,7 +153,7 @@ public class ReportService {
     }
 
     private static String period(LocalDate from, LocalDate to) {
-        return from.format(DATE) + " – " + to.format(DATE);
+        return from.format(DateFormats.DATE) + " – " + to.format(DateFormats.DATE);
     }
 
     /** Net invoiced amounts per day; storno invoices reduce the day they were issued. */
@@ -171,7 +170,7 @@ public class ReportService {
             sums[2] = sums[2].plus(invoice.getNhifPart());
         }
         List<List<String>> rows = perDay.entrySet().stream()
-                .map(e -> List.of(e.getKey().format(DATE), e.getValue()[0].toString(),
+                .map(e -> List.of(e.getKey().format(DateFormats.DATE), e.getValue()[0].toString(),
                         e.getValue()[1].toString(), e.getValue()[2].toString()))
                 .toList();
         return new Report("Приходи " + period(from, to),

@@ -67,19 +67,12 @@ public class Patient extends BaseEntity {
     /** The ЕГН must already be encrypted and hashed by the caller; the plain number is never stored. */
     public Patient(String egnEncrypted, String egnHmac, String firstName, String lastName, String phone,
                    InsuranceStatus insuranceStatus) {
-        this.egnEncrypted = requireText(egnEncrypted, "ЕГН");
-        this.egnHmac = requireText(egnHmac, "ЕГН");
-        this.firstName = requireText(firstName, "Името е задължително");
-        this.lastName = requireText(lastName, "Фамилията е задължителна");
-        this.phone = requireText(phone, "Телефонът е задължителен");
+        this.egnEncrypted = Texts.required(egnEncrypted, "ЕГН е задължително");
+        this.egnHmac = Texts.required(egnHmac, "ЕГН е задължително");
+        this.firstName = Texts.required(firstName, "Името е задължително");
+        this.lastName = Texts.required(lastName, "Фамилията е задължителна");
+        this.phone = Texts.required(phone, "Телефонът е задължителен");
         this.insuranceStatus = Objects.requireNonNull(insuranceStatus, "insuranceStatus");
-    }
-
-    static String requireText(String value, String message) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(message);
-        }
-        return value.trim();
     }
 
     public UserAccount getUserAccount() {
@@ -139,26 +132,20 @@ public class Patient extends BaseEntity {
     }
 
     public void updateContact(String phone, String email, String address, String emergencyContact) {
-        String newPhone = requireText(phone, "Телефонът е задължителен");
-        requireLength(newPhone, 20, "Телефонът");
-        requireLength(email, 120, "Имейлът");
-        requireLength(address, 200, "Адресът");
-        requireLength(emergencyContact, 120, "Контактът при спешност");
+        String newPhone = Texts.required(phone, "Телефонът е задължителен");
+        Texts.requireLength(newPhone, 20, "Телефонът");
+        Texts.requireLength(email, 120, "Имейлът");
+        Texts.requireLength(address, 200, "Адресът");
+        Texts.requireLength(emergencyContact, 120, "Контактът при спешност");
         this.phone = newPhone;
-        this.email = blankToNull(email);
-        this.address = blankToNull(address);
-        this.emergencyContact = blankToNull(emergencyContact);
-    }
-
-    private static void requireLength(String value, int max, String field) {
-        if (value != null && value.trim().length() > max) {
-            throw new IllegalArgumentException(field + " може да е най-много " + max + " знака");
-        }
+        this.email = Texts.optional(email);
+        this.address = Texts.optional(address);
+        this.emergencyContact = Texts.optional(emergencyContact);
     }
 
     /** An empty value means that the blood type is not known. */
     public void updateBloodType(String bloodType) {
-        String chosen = blankToNull(bloodType);
+        String chosen = Texts.optional(bloodType);
         if (chosen != null && !BLOOD_TYPES.contains(chosen)) {
             throw new IllegalArgumentException("Непозната кръвна група: " + chosen);
         }
@@ -172,9 +159,5 @@ public class Patient extends BaseEntity {
     /** {@code null} removes the personal doctor. */
     public void assignPersonalDoctor(Staff doctor) {
         this.personalDoctor = doctor;
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
     }
 }

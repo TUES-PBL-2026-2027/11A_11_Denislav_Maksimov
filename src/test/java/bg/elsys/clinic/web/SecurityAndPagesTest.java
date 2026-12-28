@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -209,7 +210,7 @@ class SecurityAndPagesTest {
     /** A working day at least a week ahead, so that the tests pass on every day of the week. */
     private static LocalDate nextTuesday() {
         LocalDate date = LocalDate.now().plusDays(7);
-        while (date.getDayOfWeek() != java.time.DayOfWeek.TUESDAY) {
+        while (date.getDayOfWeek() != DayOfWeek.TUESDAY) {
             date = date.plusDays(1);
         }
         return date;

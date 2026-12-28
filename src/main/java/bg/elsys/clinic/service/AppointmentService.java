@@ -2,6 +2,7 @@ package bg.elsys.clinic.service;
 
 import bg.elsys.clinic.domain.Appointment;
 import bg.elsys.clinic.domain.AuditAction;
+import bg.elsys.clinic.domain.DateFormats;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.Patient;
 import bg.elsys.clinic.domain.ServiceItem;
@@ -22,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -36,7 +36,6 @@ import java.util.List;
 public class AppointmentService {
 
     static final int SUGGESTION_COUNT = 3;
-    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final AppointmentRepository appointments;
     private final PatientRepository patients;
@@ -91,7 +90,7 @@ public class AppointmentService {
         Appointment saved = saveOrReportConflict(Appointment.book(patient, doctor, item, start));
         audit.record(AuditAction.CREATE, "Appointment", saved.getId(), patientId);
         notifier.notify(patient.getUserAccount(),
-                "Записахте час при " + doctor.fullName() + " на " + start.format(WHEN) + ".");
+                "Записахте час при " + doctor.fullName() + " на " + start.format(DateFormats.DATE_TIME) + ".");
         return saved;
     }
 
@@ -105,7 +104,7 @@ public class AppointmentService {
         appointment.cancel();
         events.publishEvent(new AppointmentCancelled(appointment.getDoctor().getId(), appointment.getStartsAt()));
         notifier.notify(appointment.getPatient().getUserAccount(),
-                "Часът ви на " + appointment.getStartsAt().format(WHEN) + " е отменен.");
+                "Часът ви на " + appointment.getStartsAt().format(DateFormats.DATE_TIME) + " е отменен.");
         audit.record(AuditAction.UPDATE, "Appointment", appointmentId, appointment.getPatient().getId());
     }
 
@@ -124,7 +123,7 @@ public class AppointmentService {
         saveOrReportConflict(appointment);
         events.publishEvent(new AppointmentCancelled(doctor.getId(), oldStart));
         notifier.notify(appointment.getPatient().getUserAccount(),
-                "Часът ви е пренасрочен за " + newStart.format(WHEN) + ".");
+                "Часът ви е пренасрочен за " + newStart.format(DateFormats.DATE_TIME) + ".");
         audit.record(AuditAction.UPDATE, "Appointment", appointmentId, appointment.getPatient().getId());
     }
 
@@ -219,7 +218,7 @@ public class AppointmentService {
             return " Няма свободни часове през следващите дни.";
         }
         return " Най-близките свободни часове: "
-                + nearest.stream().map(slot -> slot.format(WHEN)).reduce((a, b) -> a + ", " + b).orElse("");
+                + nearest.stream().map(slot -> slot.format(DateFormats.DATE_TIME)).reduce((a, b) -> a + ", " + b).orElse("");
     }
 
     private Appointment saveOrReportConflict(Appointment appointment) {

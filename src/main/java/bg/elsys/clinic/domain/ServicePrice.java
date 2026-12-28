@@ -7,6 +7,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.time.LocalDate;
+import java.util.Objects;
 
 /**
  * The price of a service from a given day on. Old prices are kept, so past invoices stay correct.
@@ -34,7 +35,7 @@ public class ServicePrice extends BaseEntity {
         }
         this.service = service;
         this.priceCents = price.cents();
-        this.validFrom = java.util.Objects.requireNonNull(validFrom, "validFrom");
+        this.validFrom = Objects.requireNonNull(validFrom, "validFrom");
     }
 
     public Money price() {

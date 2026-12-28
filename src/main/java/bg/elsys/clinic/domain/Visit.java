@@ -75,14 +75,8 @@ public class Visit extends BaseEntity {
     }
 
     private static String limit(String text) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        String trimmed = text.trim();
-        if (trimmed.length() > MAX_TEXT_LENGTH) {
-            throw new IllegalArgumentException("Текстът е твърде дълъг (над " + MAX_TEXT_LENGTH + " знака)");
-        }
-        return trimmed;
+        Texts.requireLength(text, MAX_TEXT_LENGTH, "Текстът");
+        return Texts.optional(text);
     }
 
     public Appointment getAppointment() {

@@ -24,7 +24,7 @@ public class Referral extends MedicalDocument {
     }
 
     private static String requireTarget(String target) {
-        return Patient.requireText(target, "Посочете към кого е направлението");
+        return Texts.required(target, "Посочете към кого е направлението");
     }
 
     @Override

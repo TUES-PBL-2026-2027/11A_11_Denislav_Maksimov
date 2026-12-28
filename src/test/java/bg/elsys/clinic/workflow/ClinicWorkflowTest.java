@@ -10,10 +10,13 @@ import bg.elsys.clinic.domain.InsuranceStatus;
 import bg.elsys.clinic.domain.Invoice;
 import bg.elsys.clinic.domain.LabOrder;
 import bg.elsys.clinic.domain.LabResult;
+import bg.elsys.clinic.domain.LabTestType;
 import bg.elsys.clinic.domain.Money;
 import bg.elsys.clinic.domain.Patient;
+import bg.elsys.clinic.domain.Severity;
 import bg.elsys.clinic.domain.Staff;
 import bg.elsys.clinic.domain.Visit;
+import bg.elsys.clinic.repository.MedicineRepository;
 import bg.elsys.clinic.service.AppointmentService;
 import bg.elsys.clinic.service.BillingService;
 import bg.elsys.clinic.service.CatalogService;
@@ -28,21 +31,20 @@ import bg.elsys.clinic.service.VisitService;
 import bg.elsys.clinic.service.event.LabResultReady;
 import bg.elsys.clinic.service.report.Report;
 import bg.elsys.clinic.service.report.ReportFormat;
-import bg.elsys.clinic.repository.MedicineRepository;
-import bg.elsys.clinic.domain.LabTestType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.event.EventListener;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -118,7 +120,7 @@ class ClinicWorkflowTest {
     void fullVisitWithBillingAndStornoAndVerification() {
         Staff doctor = TestData.doctor(staff, TestData.uniqueName("doc"));
         Patient patient = TestData.patient(patients, TestData.uniqueName("pat"), InsuranceStatus.INSURED);
-        patients.addAllergy(patient.getId(), "Ацетилсалицилова киселина", bg.elsys.clinic.domain.Severity.HIGH);
+        patients.addAllergy(patient.getId(), "Ацетилсалицилова киселина", Severity.HIGH);
 
         Appointment appointment = appointments.book(patient.getId(), doctor.getId(), serviceId("GP-CONS"), monday9);
         Visit visit = visits.start(appointment.getId(), doctorUsername(doctor));
@@ -162,7 +164,7 @@ class ClinicWorkflowTest {
         assertThat(billing.visitsWithoutInvoice()).anyMatch(v -> v.getId().equals(visit.getId()));
 
         // the PDF is a real PDF file
-        assertThat(new String(documents.pdf(leave.getId()), 0, 4, java.nio.charset.StandardCharsets.US_ASCII))
+        assertThat(new String(documents.pdf(leave.getId()), 0, 4, StandardCharsets.US_ASCII))
                 .isEqualTo("%PDF");
     }
 
@@ -232,7 +234,7 @@ class ClinicWorkflowTest {
 
     private static LocalDateTime nextMondayAt(int hour) {
         LocalDate date = LocalDate.now().plusDays(7);
-        while (date.getDayOfWeek() != java.time.DayOfWeek.MONDAY) {
+        while (date.getDayOfWeek() != DayOfWeek.MONDAY) {
             date = date.plusDays(1);
         }
         return date.atTime(hour, 0);

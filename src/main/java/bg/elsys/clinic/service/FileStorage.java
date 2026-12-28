@@ -13,6 +13,4 @@ public interface FileStorage {
     String store(InputStream content) throws IOException;
 
     Path resolve(String storedName);
-
-    void delete(String storedName) throws IOException;
 }

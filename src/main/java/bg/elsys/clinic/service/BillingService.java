@@ -1,6 +1,7 @@
 package bg.elsys.clinic.service;
 
 import bg.elsys.clinic.domain.AuditAction;
+import bg.elsys.clinic.domain.DateFormats;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.Invoice;
 import bg.elsys.clinic.domain.InvoiceLine;
@@ -18,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -33,8 +33,6 @@ public class BillingService {
 
     public record DailyTurnover(LocalDate day, Money total, Money patientPart, Money nhifPart, int invoices) {
     }
-
-    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final InvoiceRepository invoices;
     private final VisitRepository visits;
@@ -125,11 +123,6 @@ public class BillingService {
         return invoices.findIssuedBetween(day.atStartOfDay(), day.plusDays(1).atStartOfDay());
     }
 
-    @Transactional(readOnly = true)
-    public List<Invoice> invoicesOf(Visit visit) {
-        return invoices.findByVisitOrderByIssuedAtAsc(visit);
-    }
-
     /** The ids of the given invoices that can still be cancelled with a storno. */
     @Transactional(readOnly = true)
     public Set<Long> stornoable(List<Invoice> candidates) {
@@ -147,7 +140,7 @@ public class BillingService {
         if (invoice.isStorno()) {
             lines.add("Сторнира фактура: " + invoice.getStornoOf().getNumber());
         }
-        lines.add("Издадена на: " + invoice.getIssuedAt().format(WHEN));
+        lines.add("Издадена на: " + invoice.getIssuedAt().format(DateFormats.DATE_TIME));
         lines.add("Пациент: " + patient.fullName());
         lines.add("");
         for (InvoiceLine line : invoice.getLines()) {

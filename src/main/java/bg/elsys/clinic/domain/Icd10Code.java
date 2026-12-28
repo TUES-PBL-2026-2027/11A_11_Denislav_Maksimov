@@ -24,8 +24,8 @@ public class Icd10Code {
     }
 
     public Icd10Code(String code, String name) {
-        this.code = Patient.requireText(code, "Кодът по МКБ-10 е задължителен");
-        this.name = Patient.requireText(name, "Името на диагнозата е задължително");
+        this.code = Texts.required(code, "Кодът по МКБ-10 е задължителен");
+        this.name = Texts.required(name, "Името на диагнозата е задължително");
     }
 
     public String getCode() {

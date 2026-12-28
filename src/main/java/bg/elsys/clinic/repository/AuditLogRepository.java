@@ -9,8 +9,6 @@ import java.util.List;
 public interface AuditLogRepository extends JpaRepository<AuditLogEntry, Long> {
 
     /** Everyone who read or changed this patient's medical data, newest first. */
-    List<AuditLogEntry> findByPatientIdAndActionOrderByOccurredAtDesc(Long patientId, AuditAction action);
-
     List<AuditLogEntry> findByPatientIdOrderByOccurredAtDesc(Long patientId);
 
     /** The history of one record without the plain reads, oldest first. */

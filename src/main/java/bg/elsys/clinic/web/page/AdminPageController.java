@@ -12,6 +12,8 @@ import bg.elsys.clinic.service.ReportService;
 import bg.elsys.clinic.service.StaffService;
 import bg.elsys.clinic.service.report.Report;
 import bg.elsys.clinic.service.report.ReportFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -215,8 +217,8 @@ public class AdminPageController {
             byte[] content = reports.export(report, chosen);
             String fileName = kind + "-" + start + "-" + end + "." + chosen.extension();
             return ResponseEntity.ok()
-                    .contentType(org.springframework.http.MediaType.parseMediaType(chosen.contentType()))
-                    .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                    .contentType(MediaType.parseMediaType(chosen.contentType()))
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
                             "attachment; filename=\"" + fileName + "\"")
                     .body(content);
         }

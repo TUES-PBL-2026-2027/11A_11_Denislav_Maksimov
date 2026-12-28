@@ -1,5 +1,6 @@
 package bg.elsys.clinic.service;
 
+import bg.elsys.clinic.domain.DateFormats;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.Patient;
 import bg.elsys.clinic.domain.Staff;
@@ -13,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -22,8 +22,6 @@ import java.util.List;
  */
 @Service
 public class WaitlistService {
-
-    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final WaitlistRepository waitlist;
     private final StaffService staff;
@@ -70,7 +68,7 @@ public class WaitlistService {
             var account = entry.getPatient().getUserAccount();
             if (account != null) {
                 notifier.notify(account, "Освободи се час при д-р " + doctor.fullName() + " на "
-                        + event.startsAt().format(WHEN) + ". Запишете се в системата.");
+                        + event.startsAt().format(DateFormats.DATE_TIME) + ". Запишете се в системата.");
             }
             entry.markNotified(now);
         }

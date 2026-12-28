@@ -3,6 +3,7 @@ package bg.elsys.clinic.service;
 import bg.elsys.clinic.domain.AuditAction;
 import bg.elsys.clinic.domain.DomainRuleViolation;
 import bg.elsys.clinic.domain.LabOrder;
+import bg.elsys.clinic.domain.LabOrderStatus;
 import bg.elsys.clinic.domain.LabResult;
 import bg.elsys.clinic.domain.LabTestType;
 import bg.elsys.clinic.domain.Patient;
@@ -108,8 +109,8 @@ public class LabService {
     @Transactional(readOnly = true)
     public List<LabOrder> pendingOrders() {
         return orders.findByStatusInOrderByOrderedAtAsc(List.of(
-                bg.elsys.clinic.domain.LabOrderStatus.ORDERED,
-                bg.elsys.clinic.domain.LabOrderStatus.IN_PROGRESS));
+                LabOrderStatus.ORDERED,
+                LabOrderStatus.IN_PROGRESS));
     }
 
     private LabOrder get(Long orderId) {

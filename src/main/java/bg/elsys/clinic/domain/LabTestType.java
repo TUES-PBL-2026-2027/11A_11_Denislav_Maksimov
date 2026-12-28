@@ -35,9 +35,9 @@ public class LabTestType extends BaseEntity {
         if (refMin != null && refMax != null && refMax.compareTo(refMin) < 0) {
             throw new IllegalArgumentException("Горната граница трябва да е по-голяма от долната");
         }
-        this.code = Patient.requireText(code, "Кодът на теста е задължителен");
-        this.name = Patient.requireText(name, "Името на теста е задължително");
-        this.unit = Patient.requireText(unit, "Мерната единица е задължителна");
+        this.code = Texts.required(code, "Кодът на теста е задължителен");
+        this.name = Texts.required(name, "Името на теста е задължително");
+        this.unit = Texts.required(unit, "Мерната единица е задължителна");
         this.refMin = refMin;
         this.refMax = refMax;
     }
