@@ -7,10 +7,8 @@
     <form th:action="@{/admin/reports}" method="get" class="row wrap">
         <label>Вид
             <select name="kind">
-                <option value="visits" th:selected="${kind == 'visits'}">Визити по лекари</option>
-                <option value="diagnoses" th:selected="${kind == 'diagnoses'}">Най-чести диагнози</option>
-                <option value="revenue" th:selected="${kind == 'revenue'}">Приходи по дни</option>
-                <option value="workload" th:selected="${kind == 'workload'}">Натовареност на лекарите</option>
+                <option th:each="k : ${kinds}" th:value="${k.key()}" th:text="${k.label()}"
+                        th:selected="${k.key() == kind}"></option>
             </select>
         </label>
         <label>От <input type="date" name="from" th:value="${from}"></label>
@@ -31,7 +29,7 @@
             Изнасяне:
             <a th:each="f : ${formats}"
                th:href="@{/admin/reports(kind=${kind}, from=${from}, to=${to}, format=${f.name()})}"
-               th:text="${f.name() == 'EXCEL' ? 'Excel (.xlsx)' : 'PDF'}"></a>
+               th:text="${f.label()}"></a>
         </p>
     </div>
 </section>

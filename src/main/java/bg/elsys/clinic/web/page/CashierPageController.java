@@ -1,6 +1,7 @@
 package bg.elsys.clinic.web.page;
 
 import bg.elsys.clinic.domain.Invoice;
+import bg.elsys.clinic.domain.InvoiceTotals;
 import bg.elsys.clinic.service.BillingService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -39,7 +40,7 @@ public class CashierPageController {
         model.addAttribute("visits", billing.visitsWithoutInvoice());
         model.addAttribute("invoices", issued);
         model.addAttribute("stornoable", billing.stornoable(issued));
-        model.addAttribute("turnover", billing.turnover(day));
+        model.addAttribute("turnover", InvoiceTotals.of(issued));
         return "cashier/home";
     }
 

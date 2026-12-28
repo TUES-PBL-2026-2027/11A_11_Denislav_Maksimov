@@ -31,9 +31,6 @@ import java.util.stream.Collectors;
 @Service
 public class BillingService {
 
-    public record DailyTurnover(LocalDate day, Money total, Money patientPart, Money nhifPart, int invoices) {
-    }
-
     private final InvoiceRepository invoices;
     private final VisitRepository visits;
     private final DocumentNumbers numbers;
@@ -101,21 +98,6 @@ public class BillingService {
     @Transactional(readOnly = true)
     public List<Visit> visitsWithoutInvoice() {
         return visits.findClosed().stream().filter(visit -> !hasStandingInvoice(visit)).toList();
-    }
-
-    /** Totals for a day. Storno invoices are included, so a cancelled invoice reduces the turnover. */
-    @Transactional(readOnly = true)
-    public DailyTurnover turnover(LocalDate day) {
-        List<Invoice> issued = invoices.findIssuedBetween(day.atStartOfDay(), day.plusDays(1).atStartOfDay());
-        Money total = Money.ZERO;
-        Money patient = Money.ZERO;
-        Money nhif = Money.ZERO;
-        for (Invoice invoice : issued) {
-            total = total.plus(invoice.getTotal());
-            patient = patient.plus(invoice.getPatientPart());
-            nhif = nhif.plus(invoice.getNhifPart());
-        }
-        return new DailyTurnover(day, total, patient, nhif, issued.size());
     }
 
     @Transactional(readOnly = true)

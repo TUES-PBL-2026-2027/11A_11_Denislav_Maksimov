@@ -8,13 +8,7 @@ import bg.elsys.clinic.service.AccountService;
 import bg.elsys.clinic.service.AuditService;
 import bg.elsys.clinic.service.CatalogService;
 import bg.elsys.clinic.service.PatientService;
-import bg.elsys.clinic.service.ReportService;
 import bg.elsys.clinic.service.StaffService;
-import bg.elsys.clinic.service.report.Report;
-import bg.elsys.clinic.service.report.ReportFormat;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.TextStyle;
@@ -40,21 +35,21 @@ public class AdminPageController {
 
     private final StaffService staff;
     private final CatalogService catalog;
-    private final ReportService reports;
     private final PatientService patients;
     private final AuditService audit;
     private final PatientSearch search;
     private final AccountService accounts;
+    private final Clock clock;
 
-    AdminPageController(StaffService staff, CatalogService catalog, ReportService reports, PatientService patients,
-                        AuditService audit, PatientSearch search, AccountService accounts) {
+    AdminPageController(StaffService staff, CatalogService catalog, PatientService patients,
+                        AuditService audit, PatientSearch search, AccountService accounts, Clock clock) {
         this.staff = staff;
         this.catalog = catalog;
-        this.reports = reports;
         this.patients = patients;
         this.audit = audit;
         this.search = search;
         this.accounts = accounts;
+        this.clock = clock;
     }
 
     @GetMapping({"", "/"})
@@ -77,7 +72,7 @@ public class AdminPageController {
         model.addAttribute("labTests", catalog.labTests());
         model.addAttribute("roles", Role.values());
         model.addAttribute("days", dayNames());
-        model.addAttribute("today", LocalDate.now());
+        model.addAttribute("today", LocalDate.now(clock));
         return "admin/home";
     }
 
@@ -194,40 +189,6 @@ public class AdminPageController {
                 Inputs.optionalDecimal(refMax));
         redirect.addFlashAttribute("message", "Видът анализ е добавен.");
         return "redirect:/admin";
-    }
-
-    /** A report on the page, or the same report exported when a format is given. */
-    @GetMapping("/reports")
-    public Object report(@RequestParam(defaultValue = "visits") String kind,
-                         @RequestParam(required = false) String from, @RequestParam(required = false) String to,
-                         @RequestParam(required = false) String format, Model model) {
-        LocalDate start = Inputs.optionalDate(from);
-        LocalDate end = Inputs.optionalDate(to);
-        start = start != null ? start : LocalDate.now().withDayOfMonth(1);
-        end = end != null ? end : LocalDate.now();
-        Report report = switch (kind) {
-            case "visits" -> reports.visitsPerDoctor(start, end);
-            case "diagnoses" -> reports.topDiagnoses(start, end, 20);
-            case "revenue" -> reports.revenue(start, end);
-            case "workload" -> reports.workload(start, end);
-            default -> throw new IllegalArgumentException("Непознат отчет: " + kind);
-        };
-        if (format != null && !format.isBlank()) {
-            ReportFormat chosen = ReportFormat.valueOf(format);
-            byte[] content = reports.export(report, chosen);
-            String fileName = kind + "-" + start + "-" + end + "." + chosen.extension();
-            return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType(chosen.contentType()))
-                    .header(HttpHeaders.CONTENT_DISPOSITION,
-                            "attachment; filename=\"" + fileName + "\"")
-                    .body(content);
-        }
-        model.addAttribute("report", report);
-        model.addAttribute("kind", kind);
-        model.addAttribute("from", start);
-        model.addAttribute("to", end);
-        model.addAttribute("formats", ReportFormat.values());
-        return "admin/report";
     }
 
     @GetMapping("/access-log")

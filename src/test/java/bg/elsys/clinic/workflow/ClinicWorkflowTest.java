@@ -31,6 +31,7 @@ import bg.elsys.clinic.service.VisitService;
 import bg.elsys.clinic.service.event.LabResultReady;
 import bg.elsys.clinic.service.report.Report;
 import bg.elsys.clinic.service.report.ReportFormat;
+import bg.elsys.clinic.service.report.ReportPeriod;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -208,7 +209,7 @@ class ClinicWorkflowTest {
         visits.start(appointment.getId(), doctorUsername(doctor));
 
         LocalDate day = monday9.toLocalDate();
-        Report perDoctor = reports.visitsPerDoctor(day, day);
+        Report perDoctor = reports.build("visits", new ReportPeriod(day, day));
         assertThat(perDoctor.rows()).anyMatch(row -> row.get(0).equals(doctor.fullName()));
 
         byte[] excel = reports.export(perDoctor, ReportFormat.EXCEL);

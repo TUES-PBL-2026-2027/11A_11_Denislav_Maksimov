@@ -25,6 +25,7 @@ import bg.elsys.clinic.service.ReportService;
 import bg.elsys.clinic.service.StaffService;
 import bg.elsys.clinic.service.VisitService;
 import bg.elsys.clinic.service.WaitlistService;
+import bg.elsys.clinic.service.report.ReportPeriod;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -257,7 +258,7 @@ class AppointmentChangesTest {
         staff.addUnavailability(doctor.getId(), monday.atTime(12, 0), monday.atTime(20, 0), "обучение");
 
         // works 08:00–16:00 but is away after 12:00, so 4 hours are left
-        assertThat(reports.workload(monday, monday).rows())
+        assertThat(reports.build("workload", new ReportPeriod(monday, monday)).rows())
                 .contains(List.of(doctor.fullName(), "1", "0,3", "4,0", "8%"));
     }
 
