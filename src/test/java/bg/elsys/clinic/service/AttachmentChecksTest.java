@@ -10,7 +10,8 @@ class AttachmentChecksTest {
 
     @Test
     void typeComesFromTheFirstBytesNotTheName() {
-        assertThat(AllowedFileType.of("%PDF-1.7 rest".getBytes(StandardCharsets.US_ASCII))).contains(AllowedFileType.PDF);
+        assertThat(AllowedFileType.of("%PDF-1.7 rest".getBytes(StandardCharsets.US_ASCII)))
+                .contains(AllowedFileType.PDF);
         assertThat(AllowedFileType.of(new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}))
                 .contains(AllowedFileType.PNG);
         assertThat(AllowedFileType.of(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0}))

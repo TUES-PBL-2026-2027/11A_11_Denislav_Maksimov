@@ -45,7 +45,8 @@ public class AccountService {
     @Transactional
     public UserAccount createAccount(String username, String rawPassword, Role role) {
         if (username == null || !USERNAME_FORMAT.matcher(username.trim()).matches()) {
-            throw new IllegalArgumentException("Потребителското име трябва да е от 3 до 32 букви, цифри, точка, тире или долна черта");
+            throw new IllegalArgumentException("Потребителското име трябва да е от 3 до 32 букви, цифри, "
+                    + "точка, тире или долна черта");
         }
         requirePasswordRules(rawPassword);
         String trimmed = username.trim();

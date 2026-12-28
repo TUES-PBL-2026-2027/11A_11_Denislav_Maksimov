@@ -1,6 +1,8 @@
 package bg.elsys.clinic.web.page;
 
+import bg.elsys.clinic.domain.Role;
 import bg.elsys.clinic.domain.UserAccount;
+import bg.elsys.clinic.security.RoleAuthority;
 import bg.elsys.clinic.service.DocumentVerificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
@@ -46,26 +48,22 @@ public class PublicPageController {
     /** Sends each role to its own start page. A message for the user, such as a refused action, goes along. */
     @GetMapping({"/", "/home"})
     public String home(Authentication auth, HttpServletRequest request, RedirectAttributes redirect) {
-        if (auth == null) {
-            return "redirect:/login";
-        }
         Map<String, ?> messages = RequestContextUtils.getInputFlashMap(request);
         if (messages != null) {
             messages.forEach(redirect::addFlashAttribute);
         }
-        return auth.getAuthorities().stream().map(a -> a.getAuthority())
-                .filter(a -> a.startsWith("ROLE_"))
-                .findFirst()
-                .map(role -> switch (role) {
-                    case "ROLE_PATIENT" -> "redirect:/patient";
-                    case "ROLE_DOCTOR" -> "redirect:/doctor";
-                    case "ROLE_NURSE" -> "redirect:/nurse";
-                    case "ROLE_RECEPTIONIST" -> "redirect:/reception";
-                    case "ROLE_CASHIER" -> "redirect:/cashier";
-                    case "ROLE_ADMIN" -> "redirect:/admin";
-                    default -> "redirect:/login";
-                })
-                .orElse("redirect:/login");
+        return "redirect:" + RoleAuthority.roleOf(auth).map(PublicPageController::startPage).orElse("/login");
+    }
+
+    private static String startPage(Role role) {
+        return switch (role) {
+            case PATIENT -> "/patient";
+            case DOCTOR -> "/doctor";
+            case NURSE -> "/nurse";
+            case RECEPTIONIST -> "/reception";
+            case CASHIER -> "/cashier";
+            case ADMIN -> "/admin";
+        };
     }
 
     @GetMapping("/verify")

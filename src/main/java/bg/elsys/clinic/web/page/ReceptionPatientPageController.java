@@ -93,7 +93,8 @@ public class ReceptionPatientPageController {
     }
 
     @PostMapping("/{id}/contact")
-    public String contact(@PathVariable Long id, @RequestParam String phone, @RequestParam(required = false) String email,
+    public String contact(@PathVariable Long id, @RequestParam String phone,
+                          @RequestParam(required = false) String email,
                           @RequestParam(required = false) String address,
                           @RequestParam(required = false) String emergencyContact, RedirectAttributes redirect) {
         patients.updateContact(id, phone, email, address, emergencyContact);

@@ -83,7 +83,8 @@ public class VisitPageController {
     }
 
     @PostMapping("/visits/{id}/examination")
-    public String examination(Authentication auth, @PathVariable Long id, @RequestParam(required = false) String complaint,
+    public String examination(Authentication auth, @PathVariable Long id,
+                              @RequestParam(required = false) String complaint,
                               @RequestParam(required = false) String diagnosisCode,
                               @RequestParam(required = false) String treatment,
                               @RequestParam(required = false) String recommendations,
@@ -96,7 +97,8 @@ public class VisitPageController {
     }
 
     @PostMapping("/visits/{id}/measurements")
-    public String measure(Authentication auth, @PathVariable Long id, MeasurementForm form, RedirectAttributes redirect) {
+    public String measure(Authentication auth, @PathVariable Long id, MeasurementForm form,
+                          RedirectAttributes redirect) {
         records.addMeasurementInVisit(id, auth.getName(), form.values());
         redirect.addFlashAttribute("message", "Измерванията са записани.");
         return "redirect:/doctor/visits/" + id;

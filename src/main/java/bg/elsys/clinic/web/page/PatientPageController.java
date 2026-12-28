@@ -24,7 +24,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.stream.Collectors;
 
-/** The patient's own pages: appointments, visits, prescriptions, documents, lab results and who has read the card. */
+/** The patient's start page with their own data, documents, notifications. */
 @Controller
 @RequestMapping("/patient")
 public class PatientPageController {
@@ -40,10 +40,10 @@ public class PatientPageController {
     private final NotificationService notifications;
     private final AuditService audit;
 
-    PatientPageController(PatientService patients, AppointmentService appointments,
-                                 BookingForm booking, WaitlistService waitlist, PrescriptionService prescriptions,
-                                 MedicalRecordService records, DocumentService documents, LabService labs,
-                                 NotificationService notifications, AuditService audit) {
+    PatientPageController(PatientService patients, AppointmentService appointments, BookingForm booking,
+                          WaitlistService waitlist, PrescriptionService prescriptions,
+                          MedicalRecordService records, DocumentService documents, LabService labs,
+                          NotificationService notifications, AuditService audit) {
         this.patients = patients;
         this.appointments = appointments;
         this.booking = booking;
@@ -75,46 +75,6 @@ public class PatientPageController {
         model.addAttribute("waiting", waitlist.entriesOf(patient));
         booking.fill(model, doctorId, serviceId, date, patient.getPersonalDoctor());
         return "patient/home";
-    }
-
-    @PostMapping("/book")
-    public String book(Authentication auth, @RequestParam String doctorId, @RequestParam String serviceId,
-                       @RequestParam String startsAt, RedirectAttributes redirect) {
-        Patient patient = me(auth);
-        BookingChoice.required(serviceId).book(appointments, patient.getId(), Inputs.requiredId(doctorId, "лекар"),
-                Inputs.requiredDateTime(startsAt, "час"));
-        redirect.addFlashAttribute("message", "Часът е записан.");
-        return "redirect:/patient";
-    }
-
-    @PostMapping("/waitlist")
-    public String waitlist(Authentication auth, @RequestParam String doctorId, @RequestParam String date,
-                           RedirectAttributes redirect) {
-        waitlist.join(me(auth), Inputs.requiredId(doctorId, "лекар"), Inputs.requiredDate(date, "дата"));
-        redirect.addFlashAttribute("message", "Записани сте в списъка за чакане. Ще получите съобщение, ако се освободи час.");
-        return "redirect:/patient";
-    }
-
-    @GetMapping("/appointments/{id}/reschedule")
-    public String rescheduleForm(Authentication auth, @PathVariable Long id,
-                                 @RequestParam(required = false) String date, Model model) {
-        return booking.reschedule(model, appointments.getOwn(id, me(auth).getId()), date, "/patient",
-                "/patient/appointments/" + id + "/reschedule");
-    }
-
-    @PostMapping("/appointments/{id}/reschedule")
-    public String reschedule(Authentication auth, @PathVariable Long id, @RequestParam String startsAt,
-                             RedirectAttributes redirect) {
-        appointments.rescheduleOwn(id, me(auth).getId(), Inputs.requiredDateTime(startsAt, "час"));
-        redirect.addFlashAttribute("message", "Часът е пренасрочен.");
-        return "redirect:/patient";
-    }
-
-    @PostMapping("/appointments/{id}/cancel")
-    public String cancel(Authentication auth, @PathVariable Long id, RedirectAttributes redirect) {
-        appointments.cancelOwn(id, me(auth).getId());
-        redirect.addFlashAttribute("message", "Часът е отменен.");
-        return "redirect:/patient";
     }
 
     @PostMapping("/profile")

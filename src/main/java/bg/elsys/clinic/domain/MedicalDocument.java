@@ -27,7 +27,7 @@ import java.util.List;
 @DiscriminatorColumn(name = "dtype", length = 31)
 public abstract class MedicalDocument extends BaseEntity {
 
-    static final String CLINIC_NAME = "Клиника";
+    public static final String CLINIC_NAME = "Клиника";
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "visit_id", nullable = false)

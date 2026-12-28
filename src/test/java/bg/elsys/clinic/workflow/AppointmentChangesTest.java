@@ -99,7 +99,8 @@ class AppointmentChangesTest {
         book(other, 10);
         Appointment appointment = book(patient, 9);
 
-        assertThatThrownBy(() -> appointments.rescheduleOwn(appointment.getId(), patient.getId(), monday.atTime(10, 10)))
+        assertThatThrownBy(() -> appointments.rescheduleOwn(appointment.getId(), patient.getId(),
+                monday.atTime(10, 10)))
                 .isInstanceOf(DomainRuleViolation.class).hasMessageContaining("Часът е зает");
     }
 
@@ -248,8 +249,8 @@ class AppointmentChangesTest {
         var second = prescribe(visit, "Ибупрофен");
 
         assertThat(second.warnings()).anyMatch(warning -> warning.contains("Взаимодействие"));
-        assertThat(new String(prescriptions.pdfForPatient(second.prescription().getId(), patient.getId()).content(), 0, 4,
-                StandardCharsets.US_ASCII)).isEqualTo("%PDF");
+        byte[] pdf = prescriptions.pdfForPatient(second.prescription().getId(), patient.getId()).content();
+        assertThat(pdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
     }
 
     @Test

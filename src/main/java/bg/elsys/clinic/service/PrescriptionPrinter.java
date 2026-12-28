@@ -44,7 +44,8 @@ class PrescriptionPrinter {
     private static List<String> itemLines(int position, PrescriptionItem item) {
         return List.of("",
                 position + ". " + item.getMedicine().getName() + " (" + item.getMedicine().getActiveSubstance() + ")",
-                "    " + item.getDose() + ", " + times(item.getTimesPerDay()) + " на ден, " + days(item.getDurationDays()));
+                "    " + item.getDose() + ", " + times(item.getTimesPerDay()) + " на ден, "
+                        + days(item.getDurationDays()));
     }
 
     private static String times(int count) {

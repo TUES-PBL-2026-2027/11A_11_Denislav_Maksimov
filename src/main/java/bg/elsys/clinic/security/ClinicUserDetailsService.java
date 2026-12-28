@@ -3,7 +3,6 @@ package bg.elsys.clinic.security;
 import bg.elsys.clinic.domain.UserAccount;
 import bg.elsys.clinic.repository.StaffRepository;
 import bg.elsys.clinic.repository.UserAccountRepository;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -39,7 +38,7 @@ public class ClinicUserDetailsService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("Няма такъв потребител"));
         return User.withUsername(account.getUsername())
                 .password(account.getPasswordHash())
-                .authorities(new SimpleGrantedAuthority("ROLE_" + account.getRole().name()))
+                .authorities(RoleAuthority.of(account.getRole()))
                 .accountLocked(account.isLockedAt(LocalDateTime.now(clock)))
                 .disabled(staff.findByUserAccount(account).filter(employee -> !employee.isActive()).isPresent())
                 .build();

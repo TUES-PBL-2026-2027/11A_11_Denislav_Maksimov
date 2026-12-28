@@ -167,8 +167,8 @@ class ClinicWorkflowTest {
         assertThat(billing.visitsWithoutInvoice()).anyMatch(v -> v.getId().equals(visit.getId()));
 
         // the PDF is a real PDF file
-        assertThat(new String(documents.pdfForPatient(leave.getId(), patient.getId()).content(), 0, 4, StandardCharsets.US_ASCII))
-                .isEqualTo("%PDF");
+        byte[] pdf = documents.pdfForPatient(leave.getId(), patient.getId()).content();
+        assertThat(pdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
     }
 
     @Test
@@ -216,7 +216,7 @@ class ClinicWorkflowTest {
 
         byte[] excel = reports.export(perDoctor, ReportFormat.EXCEL);
         assertThat(excel).startsWith((byte) 0x50, (byte) 0x4B); // xlsx is a zip file
-        assertThat(reports.export(perDoctor, ReportFormat.PDF)).startsWith((byte) 0x25, (byte) 0x50, (byte) 0x44, (byte) 0x46);
+        assertThat(reports.export(perDoctor, ReportFormat.PDF)).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
     }
 
     private String doctorUsername(Staff doctor) {

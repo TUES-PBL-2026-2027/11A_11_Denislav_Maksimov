@@ -21,6 +21,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -50,7 +51,8 @@ class SecurityAndPagesTest {
 
     @Test
     void loginPageIsPublic() throws Exception {
-        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Вход")));
+        mvc.perform(get("/login")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Вход")));
     }
 
     @Test
@@ -63,7 +65,7 @@ class SecurityAndPagesTest {
     void documentCheckIsPublicAndUnknownCodesAreSaidSo() throws Exception {
         mvc.perform(get("/verify/0123456789abcdef0123456789abcdef"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Няма документ с този код")));
+                .andExpect(content().string(containsString("Няма документ с този код")));
     }
 
     @Test
@@ -115,7 +117,7 @@ class SecurityAndPagesTest {
 
         mvc.perform(get("/patient").with(user(patient).roles("PATIENT")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Здравейте")));
+                .andExpect(content().string(containsString("Здравейте")));
         mvc.perform(get("/patient/access-log").with(user(patient).roles("PATIENT"))).andExpect(status().isOk());
         mvc.perform(get("/doctor").with(user(doctor).roles("DOCTOR"))).andExpect(status().isOk());
         mvc.perform(get("/reception").with(user(reception.getUserAccount().getUsername()).roles("RECEPTIONIST")))
@@ -135,7 +137,7 @@ class SecurityAndPagesTest {
         String patientName = TestData.uniqueName("pat");
         var patient = TestData.patient(patients, patientName, InsuranceStatus.INSURED);
         Appointment appointment = appointments.book(patient.getId(), doctor.getId(),
-                catalog.services().stream().filter(s -> s.getCode().equals("GP-CONS")).findFirst().orElseThrow().getId(),
+                consultationId(),
                 nextTuesday().atTime(10, 0));
 
         // the doctor's page for that day lists the appointment
@@ -163,7 +165,7 @@ class SecurityAndPagesTest {
         String patientName = TestData.uniqueName("pat");
         var patient = TestData.patient(patients, patientName, InsuranceStatus.INSURED);
         Appointment appointment = appointments.book(patient.getId(), owner.getId(),
-                catalog.services().stream().filter(s -> s.getCode().equals("GP-CONS")).findFirst().orElseThrow().getId(),
+                consultationId(),
                 nextTuesday().atTime(8, 0));
         String visitUrl = "/doctor/visits/" + appointment.getId();
 
@@ -188,7 +190,7 @@ class SecurityAndPagesTest {
     void apiSearchesIcd10ForLoggedInUsers() throws Exception {
         mvc.perform(get("/api/icd10").param("q", "J06").with(user("anyone").roles("PATIENT")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("J06.9")));
+                .andExpect(content().string(containsString("J06.9")));
     }
 
     @Test
@@ -197,7 +199,7 @@ class SecurityAndPagesTest {
         TestData.patient(patients, name, InsuranceStatus.INSURED);
         mvc.perform(get("/api/patients").param("q", "Иван").with(user("reception-any").roles("RECEPTIONIST")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("******")));
+                .andExpect(content().string(containsString("******")));
         mvc.perform(get("/api/patients").param("q", "И").with(user("reception-any").roles("RECEPTIONIST")))
                 .andExpect(status().isBadRequest());
     }
@@ -214,5 +216,10 @@ class SecurityAndPagesTest {
             date = date.plusDays(1);
         }
         return date;
+    }
+
+    private Long consultationId() {
+        return catalog.services().stream().filter(service -> service.getCode().equals("GP-CONS")).findFirst()
+                .orElseThrow().getId();
     }
 }

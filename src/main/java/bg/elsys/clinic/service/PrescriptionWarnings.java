@@ -37,8 +37,9 @@ class PrescriptionWarnings {
 
     /** The warnings in Bulgarian: first the allergies, then the interactions. Empty when there is no danger. */
     List<String> about(List<Medicine> chosen, Patient patient) {
-        return Stream.concat(allergyWarnings(chosen, profiles.allergiesOf(patient)), interactionWarnings(chosen, patient))
-                .toList();
+        return Stream.concat(
+                allergyWarnings(chosen, profiles.allergiesOf(patient)),
+                interactionWarnings(chosen, patient)).toList();
     }
 
     private static Stream<String> allergyWarnings(List<Medicine> chosen, List<Allergy> allergies) {

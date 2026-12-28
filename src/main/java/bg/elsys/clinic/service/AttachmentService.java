@@ -51,8 +51,8 @@ public class AttachmentService {
     public Attachment attach(Long visitId, String doctorUsername, String originalName, byte[] content) {
         Visit visit = access.openOfDoctor(visitId, doctorUsername);
         AllowedFileType type = requireAllowed(content);
-        Attachment saved = attachments.save(new Attachment(visit, safeName(originalName), store(content), type.contentType(),
-                content.length, LocalDateTime.now(clock)));
+        Attachment saved = attachments.save(new Attachment(visit, safeName(originalName), store(content),
+                type.contentType(), content.length, LocalDateTime.now(clock)));
         audit.record(AuditAction.CREATE, "Attachment", saved.getId(), visit.getAppointment().getPatient().getId());
         return saved;
     }

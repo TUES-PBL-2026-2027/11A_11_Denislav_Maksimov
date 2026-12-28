@@ -6,7 +6,6 @@ import bg.elsys.clinic.service.CatalogService;
 import bg.elsys.clinic.service.MedicalProfileService;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * Shows the medical profile with its forms on the nurse's and on the doctor's page.

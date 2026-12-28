@@ -46,7 +46,8 @@ public class MedicalService extends BaseEntity implements ServiceItem {
             throw new IllegalArgumentException("Продължителността трябва да е положителна");
         }
         if (nhifCoveragePct < 0 || nhifCoveragePct > MAX_COVERAGE_PERCENT) {
-            throw new IllegalArgumentException("Покритието трябва да е между 0 и " + MAX_COVERAGE_PERCENT + " процента");
+            throw new IllegalArgumentException("Покритието трябва да е между 0 и "
+                    + MAX_COVERAGE_PERCENT + " процента");
         }
         this.code = Texts.required(code, "Кодът на услугата е задължителен");
         this.name = Texts.required(name, "Името на услугата е задължително");

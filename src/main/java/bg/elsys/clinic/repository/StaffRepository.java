@@ -16,7 +16,11 @@ public interface StaffRepository extends JpaRepository<Staff, Long> {
 
     Optional<Staff> findByUserAccount(UserAccount userAccount);
 
-    @Query("select s from Staff s where s.userAccount.role = :role and s.active = true order by s.lastName, s.firstName")
+    @Query("""
+            select s from Staff s
+            where s.userAccount.role = :role and s.active = true
+            order by s.lastName, s.firstName
+            """)
     List<Staff> findActiveByRole(@Param("role") Role role);
 
     /**

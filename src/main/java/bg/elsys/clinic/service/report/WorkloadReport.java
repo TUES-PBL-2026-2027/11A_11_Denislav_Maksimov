@@ -73,7 +73,8 @@ class WorkloadReport implements ManagementReport {
 
     private List<String> row(Staff doctor, List<Appointment> booked, ReportPeriod period) {
         long bookedMinutes = booked.stream()
-                .mapToLong(appointment -> Duration.between(appointment.getStartsAt(), appointment.getEndsAt()).toMinutes())
+                .map(appointment -> Duration.between(appointment.getStartsAt(), appointment.getEndsAt()))
+                .mapToLong(Duration::toMinutes)
                 .sum();
         long workingMinutes = workingMinutes(doctor, period);
         return List.of(doctor.fullName(), String.valueOf(booked.size()), hours(bookedMinutes), hours(workingMinutes),

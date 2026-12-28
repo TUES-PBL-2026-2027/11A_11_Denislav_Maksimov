@@ -1,5 +1,6 @@
 package bg.elsys.clinic.security;
 
+import bg.elsys.clinic.domain.Role;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -41,13 +42,14 @@ public class SecurityConfig {
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login", "/css/**", "/js/**", "/img/**", "/error", "/verify", "/verify/**",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers("/patient/**").hasRole("PATIENT")
-                        .requestMatchers("/doctor/**").hasRole("DOCTOR")
-                        .requestMatchers("/nurse/**").hasRole("NURSE")
-                        .requestMatchers("/reception/**").hasRole("RECEPTIONIST")
-                        .requestMatchers("/cashier/**").hasRole("CASHIER")
-                        .requestMatchers("/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/patients/**").hasAnyRole("DOCTOR", "NURSE", "RECEPTIONIST", "ADMIN")
+                        .requestMatchers("/patient/**").hasRole(Role.PATIENT.name())
+                        .requestMatchers("/doctor/**").hasRole(Role.DOCTOR.name())
+                        .requestMatchers("/nurse/**").hasRole(Role.NURSE.name())
+                        .requestMatchers("/reception/**").hasRole(Role.RECEPTIONIST.name())
+                        .requestMatchers("/cashier/**").hasRole(Role.CASHIER.name())
+                        .requestMatchers("/admin/**").hasRole(Role.ADMIN.name())
+                        .requestMatchers("/api/patients/**").hasAnyRole(Role.DOCTOR.name(), Role.NURSE.name(),
+                                Role.RECEPTIONIST.name(), Role.ADMIN.name())
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         .loginPage("/login")

@@ -53,10 +53,14 @@ public class ScheduleService {
         LocalDateTime dayEnd = day.atTime(hours.get().getEndTime());
         int length = service.durationMinutes();
         List<LocalDateTime> slots = new ArrayList<>();
-        for (LocalDateTime slot = dayStart; !slot.plusMinutes(length).isAfter(dayEnd); slot = slot.plusMinutes(length)) {
-            if (slot.isAfter(now) && isFree(doctor, slot, slot.plusMinutes(length), AppointmentRepository.NO_APPOINTMENT)) {
-                slots.add(slot);
+        LocalDateTime start = dayStart;
+        LocalDateTime end = start.plusMinutes(length);
+        while (!end.isAfter(dayEnd)) {
+            if (start.isAfter(now) && isFree(doctor, start, end, AppointmentRepository.NO_APPOINTMENT)) {
+                slots.add(start);
             }
+            start = end;
+            end = start.plusMinutes(length);
         }
         return List.copyOf(slots);
     }

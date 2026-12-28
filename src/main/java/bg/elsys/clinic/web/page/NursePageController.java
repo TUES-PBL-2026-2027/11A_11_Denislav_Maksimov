@@ -1,7 +1,6 @@
 package bg.elsys.clinic.web.page;
 
 import bg.elsys.clinic.domain.Patient;
-import bg.elsys.clinic.domain.Severity;
 import bg.elsys.clinic.service.LabService;
 import bg.elsys.clinic.service.MedicalRecordService;
 import bg.elsys.clinic.service.PatientService;

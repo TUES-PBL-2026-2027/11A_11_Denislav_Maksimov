@@ -47,7 +47,8 @@ public class VisitService {
         Appointment appointment = appointments.get(appointmentId);
         access.requireDoctor(appointment, doctorUsername);
         if (!appointment.getStatus().isActive()) {
-            throw new DomainRuleViolation("Визита не може да започне за час, който е " + appointment.getStatus().label());
+            throw new DomainRuleViolation("Визита не може да започне за час, който е "
+                    + appointment.getStatus().label());
         }
         if (appointment.getStatus().canMoveTo(AppointmentStatus.CONFIRMED)) {
             appointment.confirm();

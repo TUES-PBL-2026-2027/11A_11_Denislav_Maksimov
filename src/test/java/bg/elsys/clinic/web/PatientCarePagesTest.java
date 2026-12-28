@@ -252,7 +252,8 @@ class PatientCarePagesTest {
         String name = TestData.uniqueName("cash");
         Staff cashier = staff.register(new StaffService.Registration(name, TestData.PASSWORD, Role.CASHIER,
                 "Виктор", "Колев", null, "0888000013", null));
-        MockHttpSession session = (MockHttpSession) signIn(name, TestData.PASSWORD).andReturn().getRequest().getSession();
+        MockHttpSession session = (MockHttpSession) signIn(name, TestData.PASSWORD).andReturn()
+                .getRequest().getSession();
         mvc.perform(get("/cashier").session(session)).andExpect(status().isOk());
 
         staff.setActive(cashier.getId(), false);

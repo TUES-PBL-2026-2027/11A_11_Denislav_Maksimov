@@ -13,6 +13,10 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
 
     List<Prescription> findByVisitOrderByIssuedOnAsc(Visit visit);
 
-    @Query("select p from Prescription p where p.visit.appointment.patient = :patient order by p.issuedOn desc, p.id desc")
+    @Query("""
+            select p from Prescription p
+            where p.visit.appointment.patient = :patient
+            order by p.issuedOn desc, p.id desc
+            """)
     List<Prescription> findByPatient(@Param("patient") Patient patient);
 }

@@ -1,14 +1,14 @@
 package bg.elsys.clinic.web.page;
 
 import bg.elsys.clinic.domain.DomainRuleViolation;
+import bg.elsys.clinic.domain.Role;
+import bg.elsys.clinic.security.RoleAuthority;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -28,16 +28,7 @@ public class PageAdvice {
 
     @ModelAttribute("role")
     public String role(Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication instanceof AnonymousAuthenticationToken) {
-            return null;
-        }
-        return authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .filter(authority -> authority.startsWith("ROLE_"))
-                .map(authority -> authority.substring("ROLE_".length()))
-                .findFirst()
-                .orElse(null);
+        return RoleAuthority.roleOf(authentication).map(Role::name).orElse(null);
     }
 
     @ExceptionHandler({DomainRuleViolation.class, IllegalArgumentException.class})

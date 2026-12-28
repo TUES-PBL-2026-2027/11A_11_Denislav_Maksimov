@@ -25,7 +25,8 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule domainDoesNotDependOnOuterLayers = noClasses()
             .that().resideInAPackage("..domain..")
-            .should().dependOnClassesThat().resideInAnyPackage("..service..", "..web..", "..infrastructure..", "..config..");
+            .should().dependOnClassesThat().resideInAnyPackage("..service..", "..web..", "..infrastructure..",
+                    "..config..", "..security..", "..startup..", "..repository..");
 
     @ArchTest
     static final ArchRule pagesDoNotDecideBusinessRules = noClasses()
