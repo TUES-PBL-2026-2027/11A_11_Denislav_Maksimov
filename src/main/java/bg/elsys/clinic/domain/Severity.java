@@ -6,5 +6,14 @@ package bg.elsys.clinic.domain;
 public enum Severity {
     LOW,
     MEDIUM,
-    HIGH
+    HIGH;
+
+    /** The Bulgarian name shown to the user. */
+    public String label() {
+        return switch (this) {
+            case LOW -> "лека";
+            case MEDIUM -> "средна";
+            case HIGH -> "тежка";
+        };
+    }
 }

@@ -41,6 +41,11 @@ public class PrescriptionItem extends BaseEntity {
         this.durationDays = durationDays;
     }
 
+    /** True while the patient is still taking the medicine, counting from the day it was prescribed. */
+    public boolean isTakenOn(java.time.LocalDate day) {
+        return !day.isAfter(prescription.getIssuedOn().plusDays(durationDays - 1L));
+    }
+
     public Medicine getMedicine() {
         return medicine;
     }
